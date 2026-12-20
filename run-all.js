@@ -6,6 +6,25 @@ console.log("\x1b[35m%s\x1b[0m", "==============================================
 console.log("\x1b[36m%s\x1b[0m", "   ⚡ GENERATOR DASHBOARD SYSTEM LAUNCHER ⚡");
 console.log("\x1b[35m%s\x1b[0m", "==================================================");
 
+// 1. Ensure npm global path is present in PATH on Windows so pnpm is always found
+const npmGlobalPaths = [
+  path.resolve(process.env.APPDATA || "", "npm"),
+  "C:\\Users\\abhis\\AppData\\Roaming\\npm",
+  "C:\\Program Files\\nodejs"
+];
+for (const p of npmGlobalPaths) {
+  if (fs.existsSync(p)) {
+    if (process.env.PATH && !process.env.PATH.includes(p)) {
+      process.env.PATH = `${p};${process.env.PATH}`;
+    }
+    if (process.env.Path && !process.env.Path.includes(p)) {
+      process.env.Path = `${p};${process.env.Path}`;
+    }
+  }
+}
+
+const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+
 // 1. Load .env file
 const envPath = path.resolve(__dirname, ".env");
 if (fs.existsSync(envPath)) {
@@ -51,7 +70,7 @@ try {
 // 3. Push Database Schema
 console.log("\x1b[33m%s\x1b[0m", "\n⚙ Syncing Database Schema...");
 try {
-  execSync("pnpm --filter @workspace/db run push", { stdio: "inherit", cwd: __dirname, env: process.env });
+  execSync(`${pnpmCmd} --filter @workspace/db run push`, { stdio: "inherit", cwd: __dirname, env: process.env });
   console.log("\x1b[32m%s\x1b[0m", "✔ Database schema is synced!");
 } catch (error) {
   console.log("\x1b[31m%s\x1b[0m", "⚠ Warning: Database schema sync failed. (Database might still be starting up, will continue)");
@@ -63,9 +82,10 @@ console.log("\x1b[36m%s\x1b[0m", "\n🚀 Starting Frontend and Backend servers..
 const children = [];
 
 function startProcess(name, command, args, color) {
-  console.log(`${color}[Launcher] Starting ${name}... [${command} ${args.join(" ")}]\x1b[0m`);
+  const actualCommand = (command === "pnpm" && process.platform === "win32") ? pnpmCmd : command;
+  console.log(`${color}[Launcher] Starting ${name}... [${actualCommand} ${args.join(" ")}]\x1b[0m`);
 
-  const child = spawn(command, args, {
+  const child = spawn(actualCommand, args, {
     cwd: __dirname,
     shell: true,
     env: process.env

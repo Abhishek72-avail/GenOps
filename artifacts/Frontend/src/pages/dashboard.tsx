@@ -15,7 +15,7 @@ import {
   TrendingUp, Database, X, ChevronDown, Truck,
   ExternalLink, RefreshCw, Lock, Eye, EyeOff,
   Download, Printer, Home, Users, Bell,
-  Calendar, Clock, Layers,
+  Calendar, Clock, Layers, Cpu,
   ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown,
   Table as TableIcon, LayoutGrid, SlidersHorizontal
 } from "lucide-react";
@@ -33,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { MdHome, MdAccountCircle, MdAdd, MdPeopleAlt, MdFileDownload } from "react-icons/md";
 
 const formSchema = z.object({
   tDate: z.string().min(1, "Date is required"),
@@ -40,7 +41,6 @@ const formSchema = z.object({
   status: z.string().min(1, "Status is required"),
   rating: z.string().optional().nullable(),
   hours: z.coerce.number().optional().nullable(),
-  valveLashHrs: z.string().optional().nullable(),
   remarks: z.string().optional().nullable(),
 });
 
@@ -355,6 +355,8 @@ export default function Dashboard() {
   const [showCPanel, setShowCPanel] = useState(false);
   const [selectedCPanel, setSelectedCPanel] = useState<string | null>(null);
   const [isGuestModalOpen, setIsGuestModalOpen] = useState(false);
+  const [isMobileActionsOpen, setIsMobileActionsOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
   // Download & Print state variables
   const [selectedRecordIds, setSelectedRecordIds] = useState<Set<number>>(new Set());
@@ -419,6 +421,7 @@ export default function Dashboard() {
   const [returnModalRecord, setReturnModalRecord] = useState<GeneratorRecord | null>(null);
   const [returnStatus, setReturnStatus] = useState("");
   const [returnDate, setReturnDate] = useState(TODAY);
+  const [returnHours, setReturnHours] = useState("");
 
   // Sheet access states
   const [showSheetPasswordModal, setShowSheetPasswordModal] = useState(false);
@@ -429,13 +432,27 @@ export default function Dashboard() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Table sorting & pagination states (MUI DataGrid style)
-  const [sortField, setSortField] = useState<"tDate" | "generatorId" | "panel" | "status" | "rating" | "hours" | "valveLashHrs">("tDate");
+  const [sortField, setSortField] = useState<"tDate" | "generatorId" | "panel" | "status" | "rating" | "hours">("tDate");
   const [sortAsc, setSortAsc] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(25);
   const [mobileView, setMobileView] = useState<"table" | "cards">("table");
+  const [activeBottomNav, setActiveBottomNav] = useState<"home" | "network" | "download" | "profile">("home");
 
-  const handleSort = (field: "tDate" | "generatorId" | "panel" | "status" | "rating" | "hours" | "valveLashHrs") => {
+  // Keep activeBottomNav synchronized with opened modals
+  useEffect(() => {
+    if (isMobileActionsOpen) {
+      setActiveBottomNav("download");
+    } else if (isGuestModalOpen) {
+      setActiveBottomNav("network");
+    } else if (isProfileOpen) {
+      setActiveBottomNav("profile");
+    } else {
+      setActiveBottomNav("home");
+    }
+  }, [isMobileActionsOpen, isGuestModalOpen, isProfileOpen]);
+
+  const handleSort = (field: "tDate" | "generatorId" | "panel" | "status" | "rating" | "hours") => {
     if (sortField === field) {
       setSortAsc(!sortAsc);
     } else {
@@ -485,7 +502,6 @@ export default function Dashboard() {
           return (
             r.generatorId.toLowerCase().includes(s) ||
             r.tDate.includes(s) ||
-            (r.valveLashHrs && r.valveLashHrs.toLowerCase().includes(s)) ||
             parsedRemarks.toLowerCase().includes(s)
           );
         }
@@ -507,8 +523,6 @@ export default function Dashboard() {
           comp = (a.rating || "").localeCompare(b.rating || "");
         } else if (sortField === "hours") {
           comp = (a.hours ?? 0) - (b.hours ?? 0);
-        } else if (sortField === "valveLashHrs") {
-          comp = (a.valveLashHrs || "").localeCompare(b.valveLashHrs || "", undefined, { numeric: true });
         }
         return sortAsc ? comp : -comp;
       });
@@ -555,7 +569,7 @@ export default function Dashboard() {
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { tDate: TODAY, generatorId: "", status: "Ready", rating: "", hours: 0, valveLashHrs: "", remarks: "" },
+    defaultValues: { tDate: TODAY, generatorId: "", status: "Ready", rating: "", hours: 0, remarks: "" },
   });
 
   useEffect(() => {
@@ -564,7 +578,7 @@ export default function Dashboard() {
 
   const openAdd = () => {
     setEditingRecord(null);
-    form.reset({ tDate: TODAY, generatorId: "", status: "Ready", rating: "", hours: 0, valveLashHrs: "", remarks: "" });
+    form.reset({ tDate: TODAY, generatorId: "", status: "Ready", rating: "", hours: 0, remarks: "" });
     setIsFormOpen(true);
   };
 
@@ -576,7 +590,6 @@ export default function Dashboard() {
       status: record.status,
       rating: record.rating ?? "",
       hours: record.hours ?? 0,
-      valveLashHrs: record.valveLashHrs ?? "",
       remarks: record.remarks ?? "",
     });
     setIsFormOpen(true);
@@ -634,10 +647,25 @@ export default function Dashboard() {
     setReturnModalRecord(record);
     setReturnStatus("");
     setReturnDate(TODAY);
+    setReturnHours(record.hours != null ? String(record.hours) : "");
   };
 
   const submitReturn = () => {
     if (!returnModalRecord) return;
+    const trimmedHours = returnHours.trim();
+    let parsedHours: number | undefined;
+    if (trimmedHours !== "") {
+      const n = Number(trimmedHours);
+      if (!Number.isFinite(n) || n < 0) {
+        toast({
+          title: "Invalid Hours",
+          description: "Please enter a valid non-negative number for hours.",
+          variant: "destructive",
+        });
+        return;
+      }
+      parsedHours = n;
+    }
     updateMutation.mutate(
       {
         id: returnModalRecord.id,
@@ -645,6 +673,7 @@ export default function Dashboard() {
           status: returnStatus,
           deliveryStatus: "previous",
           tDate: returnDate,
+          ...(parsedHours !== undefined ? { hours: parsedHours } : {}),
         },
       },
       {
@@ -887,7 +916,6 @@ export default function Dashboard() {
       ...values,
       rating: values.rating?.trim() || undefined,
       hours: values.hours !== undefined && values.hours !== null && !isNaN(Number(values.hours)) ? Number(values.hours) : undefined,
-      valveLashHrs: values.valveLashHrs?.trim() || undefined,
       remarks: values.remarks?.trim() || undefined,
     };
     const invalidate = () => {
@@ -1018,7 +1046,6 @@ export default function Dashboard() {
       "Rating",
       "Hours",
       "Remarks",
-      "Valve Lash Hrs",
       "Delivered To"
     ];
 
@@ -1030,7 +1057,6 @@ export default function Dashboard() {
       r.rating || "—",
       r.hours != null ? `${r.hours}h` : "—",
       parseRemarks(r.remarks).text || "—",
-      r.valveLashHrs || "—",
       r.deliveryTo || "—"
     ]);
 
@@ -1189,7 +1215,6 @@ export default function Dashboard() {
         <td>${r.rating || "—"}</td>
         <td>${r.hours != null ? `${r.hours}h` : "—"}</td>
         <td${remarkStyle ? ` style="${remarkStyle}"` : ""}>${parsedR.text || "—"}</td>
-        <td>${r.valveLashHrs || "—"}</td>
         <td>${r.deliveryTo || "—"}</td>
       </tr>
     `;
@@ -1277,15 +1302,14 @@ export default function Dashboard() {
           <table>
             <thead>
               <tr>
-                <th style="width: 11%;">Date</th>
-                <th style="width: 13%;">GENSET ID</th>
-                <th style="width: 9%;">Model</th>
-                <th style="width: 13%;">Status</th>
-                <th style="width: 9%;">Rating</th>
-                <th style="width: 8%;">Hours</th>
+                <th style="width: 12%;">Date</th>
+                <th style="width: 15%;">GENSET ID</th>
+                <th style="width: 10%;">Model</th>
+                <th style="width: 15%;">Status</th>
+                <th style="width: 10%;">Rating</th>
+                <th style="width: 9%;">Hours</th>
                 <th>Remarks</th>
-                <th style="width: 12%;">Valve Lash Hrs</th>
-                <th style="width: 12%;">Delivered To</th>
+                <th style="width: 14%;">Delivered To</th>
               </tr>
             </thead>
             <tbody>
@@ -1313,14 +1337,35 @@ export default function Dashboard() {
     <div className="min-h-screen flex flex-col" style={{ background: "#efebe4" }}>
 
       {/* Top navigation bar */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-20 shadow-sm">
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-20 shadow-sm relative">
         <div className="w-full px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
           {/* Left side: Logo & Title */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             <img src="/genops-logo.png" alt="GenOps.Live" className="h-8 sm:h-9 w-auto object-contain rounded-[10%]" />
-            <span className="hidden sm:inline-block ml-1.5 text-xs font-medium px-2 py-0.5 rounded" style={{ background: "#fff7ed", color: "#ff6c00" }}>
-              Dashboard
-            </span>
+
+            {/* Interactive Page Switcher Pill */}
+            <div className="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+              <button
+                type="button"
+                onClick={() => setLocation("/dashboard")}
+                className="px-2.5 py-1 text-xs font-bold rounded-md bg-white text-orange-600 shadow-xs border border-orange-200/60 flex items-center gap-1.5"
+                title="Active: Generator Records"
+              >
+                <Zap className="w-3.5 h-3.5 text-orange-500" />
+                <span>Generators</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLocation("/panels")}
+                className="px-2.5 py-1 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 text-gray-600 hover:text-gray-900"
+                title="Switch to Panels Records"
+              >
+                <Cpu className="w-3.5 h-3.5 text-purple-600" />
+                <span className="hidden sm:inline">Panels</span>
+              </button>
+            </div>
+
             {/* Desktop Generator Records Header */}
             <div className="hidden md:flex flex-col ml-2 pl-3 border-l border-gray-200 justify-center">
               <span className="text-sm sm:text-base font-bold text-gray-900 leading-tight">
@@ -1332,18 +1377,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Mobile Top Search Bar matching mockup */}
-          <div className="flex md:hidden items-center flex-1 max-w-[170px] xs:max-w-[210px] relative mx-2">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-            <Input
-              placeholder="Search..."
-              className="pl-8 h-8 text-xs bg-gray-50 border-gray-200 rounded-full w-full focus:bg-white transition-colors"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-          </div>
-
-          {/* Right side: Action Buttons + Profile + Logout */}
+          {/* Right side: Action Buttons + Profile + Logout (Desktop) & Search Icon (Mobile) */}
           <div className="flex items-center gap-2 sm:gap-3">
             {/* Action buttons - desktop only */}
             <div className="hidden md:flex items-center gap-2 mr-2 pr-3 border-r border-gray-200">
@@ -1395,67 +1429,78 @@ export default function Dashboard() {
                 </span>
               )}
             </button>
+
+            {/* Desktop Logout Button */}
             <button
               onClick={handleLogout}
-              className="flex items-center gap-1.5 text-sm px-2.5 sm:px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+              className="hidden md:flex items-center gap-1.5 text-sm px-2.5 sm:px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
               style={{ color: "#6b7280" }}
               data-testid="button-logout"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden md:inline">Logout</span>
+              <span>Logout</span>
+            </button>
+
+            {/* Mobile Search Icon Toggle Button (replaces Logout on mobile header) */}
+            <button
+              type="button"
+              id="mobile-header-search-toggle"
+              onClick={() => setIsMobileSearchOpen(prev => !prev)}
+              className={`md:hidden flex items-center justify-center w-8 h-8 rounded-full border transition-all cursor-pointer ${
+                isMobileSearchOpen || search
+                  ? "bg-orange-50 border-orange-200 text-orange-600 shadow-xs"
+                  : "bg-gray-50 border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+              }`}
+              title="Search records"
+            >
+              <Search className="w-4 h-4" />
             </button>
           </div>
         </div>
+
+        {/* Full-width Mobile Search Bar (shows when search icon clicked) */}
+        <AnimatePresence>
+          {isMobileSearchOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+              className="absolute inset-0 bg-white z-30 px-3 flex items-center gap-2 md:hidden"
+            >
+              <div className="relative flex-1 flex items-center">
+                <Search className="w-4 h-4 absolute left-3 text-gray-400 pointer-events-none" />
+                <Input
+                  autoFocus
+                  placeholder="Search by ID, model, status, remarks..."
+                  className="pl-9 pr-8 h-9 text-xs bg-gray-50 border-gray-200 rounded-full w-full focus:bg-white focus:border-orange-400 transition-colors shadow-xs"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="absolute right-2.5 p-1 rounded-full text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileSearchOpen(false)}
+                className="text-xs font-bold text-gray-600 hover:text-gray-900 px-2.5 py-1.5 rounded-lg hover:bg-gray-100 transition-colors shrink-0 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 md:pb-8 flex flex-col gap-4 sm:gap-6">
-
-        {/* Page title + action buttons (mobile only, moved to navbar header on desktop) */}
-        <div className="flex md:hidden flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold" style={{ color: "#111827" }}>Generator Records</h1>
-            <p className="text-xs sm:text-sm mt-0.5 sm:mt-1" style={{ color: "#6b7280" }}>All entries are synced to your Google Sheet automatically.</p>
-          </div>
-          {/* Action buttons - mobile only (hidden on md+, shown in navbar there) */}
-          <div className="flex md:hidden items-center gap-2 w-full overflow-x-auto no-scrollbar pb-1">
-            {/* Refresh button */}
-            <button
-              id="button-refresh-data"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              title="Refresh all data"
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all shadow-sm disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
-            </button>
-
-            {/* Download Data button */}
-            <button
-              id="button-download-data"
-              onClick={() => setIsDownloadModalOpen(true)}
-              title="Download or Print Generator Data"
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all shadow-sm active:scale-95"
-            >
-              <Download className="w-3.5 h-3.5 text-gray-600" />
-              <span>Download</span>
-            </button>
-
-            {(user as any)?.sheetLink && (
-              /* Open Sheet button (password-protected) */
-              <button
-                id="button-open-sheet"
-                onClick={openSheetPasswordModal}
-                title="Open Google Sheet (requires password)"
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white transition-all shadow-sm hover:opacity-90 active:scale-95"
-                style={{ background: "#ff6c00" }}
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span className="whitespace-nowrap">Open Sheet</span>
-              </button>
-            )}
-          </div>
-        </div>
+      <main className="flex-1 w-full px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-8 pb-24 md:pb-8 flex flex-col gap-3.5 sm:gap-6">
 
         {/* Stat cards */}
         {stats && (
@@ -1879,8 +1924,8 @@ export default function Dashboard() {
                 </SelectContent>
               </Select>
 
-              {/* Segmented tab group (pill segments) */}
-              <div className="flex rounded-lg border border-gray-200 p-0.5 bg-gray-100/80 h-9 overflow-x-auto no-scrollbar whitespace-nowrap">
+              {/* Desktop Segmented tab group (pill segments - untouched) */}
+              <div className="hidden md:flex rounded-lg border border-gray-200 p-0.5 bg-gray-100/80 h-9 overflow-x-auto no-scrollbar whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => setViewMode("main")}
@@ -1911,6 +1956,46 @@ export default function Dashboard() {
                 >
                   Previous Delivery
                 </button>
+              </div>
+
+              {/* Mobile Segmented tab group with smooth animated sliding indicator */}
+              <div className="flex md:hidden w-full bg-white border border-gray-200/90 rounded-full p-1 shadow-xs items-center justify-between gap-1 relative">
+                {(
+                  [
+                    { id: "main", label: "Main View", testId: "button-mobile-view-main" },
+                    { id: "delivery", label: "Current Delivery", testId: "button-mobile-view-delivery" },
+                    { id: "previous", label: "Previous Delivery", testId: "button-mobile-view-previous" },
+                  ] as const
+                ).map((tab) => {
+                  const isActive = viewMode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setViewMode(tab.id)}
+                      className={`relative flex-1 min-w-0 py-1.5 px-2 text-xs rounded-full text-center truncate cursor-pointer select-none transition-colors duration-200 z-10 ${
+                        isActive
+                          ? "text-white font-bold"
+                          : "text-gray-500 hover:text-gray-900 font-semibold"
+                      }`}
+                      data-testid={tab.testId}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="mobileViewTabIndicator"
+                          className="absolute inset-0 rounded-full bg-[#111827] shadow-md shadow-gray-900/20"
+                          transition={{
+                            type: "spring",
+                            stiffness: 420,
+                            damping: 32,
+                            mass: 0.8,
+                          }}
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -2051,18 +2136,6 @@ export default function Dashboard() {
                           </div>
                         </div>
 
-                        <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-indigo-100/80 text-indigo-600 flex items-center justify-center font-bold flex-shrink-0">
-                            <Clock className="w-3.5 h-3.5" />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Valve Lash</span>
-                            <span className="font-extrabold text-gray-900 text-xs truncate block">
-                              {record.valveLashHrs ? `${record.valveLashHrs}${/^\d+(\.\d+)?$/.test(String(record.valveLashHrs).trim()) ? 'h' : ''}` : "—"}
-                            </span>
-                          </div>
-                        </div>
-
                         {(viewMode === "delivery" || viewMode === "previous") && (
                           <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
                             <div className="w-7 h-7 rounded-lg bg-amber-100/80 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
@@ -2197,329 +2270,215 @@ export default function Dashboard() {
           </div>
 
           {/* Table (Desktop >= md screens, and mobile when mobileView === "table") */}
-          <div className={`${mobileView === "table" ? "block" : "hidden md:block"} border-t border-gray-200`}>
-            {/* Mobile Touch Slide Guidance Helper */}
-            <div className="flex md:hidden items-center justify-between px-3 py-1.5 bg-orange-50/80 border-b border-orange-100 text-[11px] text-orange-800 font-medium">
-              <span className="flex items-center gap-1.5">
-                <span>👉</span>
-                <span>Slide table horizontally to view Remarks, Valve Lash & all columns</span>
-              </span>
-            </div>
-            <div className="overflow-x-auto overflow-y-auto max-h-[65vh] scrollbar-thin scrollbar-thumb-gray-300 touch-pan-x">
-              <table className="min-w-[1180px] w-full text-sm border-collapse table-fixed">
-                <thead className="sticky top-0 z-20 bg-gray-50/95 backdrop-blur-xs shadow-[0_1px_0_0_rgba(229,231,235,1)]">
-                  <tr className="border-b border-gray-200 text-left">
-                    {/* Checkbox (fixed 40px, sticky left) */}
-                    <th className="w-[40px] min-w-[40px] max-w-[40px] px-2.5 py-2.5 text-center sticky left-0 z-30 bg-gray-50 border-r border-gray-200">
+          <div className={`${mobileView === "table" ? "block" : "hidden md:block"}`}>
+            <div className="overflow-x-auto overflow-y-auto max-h-[65vh] scrollbar-thin scrollbar-thumb-gray-300">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 z-10 bg-[#f9fafb] shadow-[0_1px_0_0_rgba(229,231,235,1)]">
+                  <tr style={{ background: "#f9fafb", borderBottom: "1px solid #e5e7eb" }}>
+                    <th className="pl-5 pr-3 py-2 text-left w-12">
                       <input
                         type="checkbox"
-                        checked={paginatedGenerators.length > 0 && paginatedGenerators.every(r => selectedRecordIds.has(r.id))}
+                        checked={generators.length > 0 && generators.every((r) => selectedRecordIds.has(r.id))}
                         onChange={(e) => {
                           const newIds = new Set(selectedRecordIds);
                           if (e.target.checked) {
-                            paginatedGenerators.forEach(r => newIds.add(r.id));
+                            generators.forEach((r) => newIds.add(r.id));
                           } else {
-                            paginatedGenerators.forEach(r => newIds.delete(r.id));
+                            generators.forEach((r) => newIds.delete(r.id));
                           }
                           setSelectedRecordIds(newIds);
                         }}
                         className="rounded border-gray-300 text-orange-600 focus:ring-orange-500 h-4 w-4 cursor-pointer"
-                        title="Select All on Page"
                       />
                     </th>
-
-                    {/* DATE (width ~110px) */}
-                    <th
-                      onClick={() => handleSort("tDate")}
-                      className="w-[110px] min-w-[110px] max-w-[110px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] cursor-pointer select-none hover:text-gray-900 transition-colors"
-                      title="Sort by Date"
-                    >
-                      <div className="flex items-center gap-1">
-                        <span>DATE</span>
-                        <span className="shrink-0 text-gray-400">
-                          {sortField === "tDate" ? (
-                            sortAsc ? <ArrowUp className="w-3.5 h-3.5 text-orange-500" /> : <ArrowDown className="w-3.5 h-3.5 text-orange-500" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-30 hover:opacity-100" />
-                          )}
-                        </span>
-                      </div>
-                    </th>
-
-                    {/* GENSET ID (bold, width ~110px) */}
-                    <th
-                      onClick={() => handleSort("generatorId")}
-                      className="w-[110px] min-w-[110px] max-w-[110px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] cursor-pointer select-none hover:text-gray-900 transition-colors"
-                      title="Sort by Genset ID"
-                    >
-                      <div className="flex items-center gap-1">
-                        <span>GENSET ID</span>
-                        <span className="shrink-0 text-gray-400">
-                          {sortField === "generatorId" ? (
-                            sortAsc ? <ArrowUp className="w-3.5 h-3.5 text-orange-500" /> : <ArrowDown className="w-3.5 h-3.5 text-orange-500" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-30 hover:opacity-100" />
-                          )}
-                        </span>
-                      </div>
-                    </th>
-
-                    {/* MODEL (chip-style purple, width ~80px) */}
-                    <th
-                      onClick={() => handleSort("panel")}
-                      className="w-[80px] min-w-[80px] max-w-[80px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] cursor-pointer select-none hover:text-gray-900 transition-colors"
-                      title="Sort by Model"
-                    >
-                      <div className="flex items-center gap-1">
-                        <span>MODEL</span>
-                        <span className="shrink-0 text-gray-400">
-                          {sortField === "panel" ? (
-                            sortAsc ? <ArrowUp className="w-3.5 h-3.5 text-orange-500" /> : <ArrowDown className="w-3.5 h-3.5 text-orange-500" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-30 hover:opacity-100" />
-                          )}
-                        </span>
-                      </div>
-                    </th>
-
-                    {/* STATUS (colored dot + label, width ~140px) */}
-                    <th
-                      onClick={() => handleSort("status")}
-                      className="w-[140px] min-w-[140px] max-w-[140px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] cursor-pointer select-none hover:text-gray-900 transition-colors"
-                      title="Sort by Status"
-                    >
-                      <div className="flex items-center gap-1">
-                        <span>STATUS</span>
-                        <span className="shrink-0 text-gray-400">
-                          {sortField === "status" ? (
-                            sortAsc ? <ArrowUp className="w-3.5 h-3.5 text-orange-500" /> : <ArrowDown className="w-3.5 h-3.5 text-orange-500" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-30 hover:opacity-100" />
-                          )}
-                        </span>
-                      </div>
-                    </th>
-
-                    {/* RATING (plain text, width ~90px) */}
-                    <th
-                      onClick={() => handleSort("rating")}
-                      className="w-[90px] min-w-[90px] max-w-[90px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] cursor-pointer select-none hover:text-gray-900 transition-colors"
-                      title="Sort by Rating"
-                    >
-                      <div className="flex items-center gap-1">
-                        <span>RATING</span>
-                        <span className="shrink-0 text-gray-400">
-                          {sortField === "rating" ? (
-                            sortAsc ? <ArrowUp className="w-3.5 h-3.5 text-orange-500" /> : <ArrowDown className="w-3.5 h-3.5 text-orange-500" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-30 hover:opacity-100" />
-                          )}
-                        </span>
-                      </div>
-                    </th>
-
-                    {/* HOURS (plain text, width ~80px) */}
-                    <th
-                      onClick={() => handleSort("hours")}
-                      className="w-[80px] min-w-[80px] max-w-[80px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] cursor-pointer select-none hover:text-gray-900 transition-colors"
-                      title="Sort by Hours"
-                    >
-                      <div className="flex items-center gap-1">
-                        <span>HOURS</span>
-                        <span className="shrink-0 text-gray-400">
-                          {sortField === "hours" ? (
-                            sortAsc ? <ArrowUp className="w-3.5 h-3.5 text-orange-500" /> : <ArrowDown className="w-3.5 h-3.5 text-orange-500" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-30 hover:opacity-100" />
-                          )}
-                        </span>
-                      </div>
-                    </th>
-
-                    {/* REMARKS (fixed width 220px) */}
-                    <th className="w-[220px] min-w-[220px] max-w-[220px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                      REMARKS
-                    </th>
-
-                    {/* VALVE LASH HRS (fixed width 155px) */}
-                    <th
-                      onClick={() => handleSort("valveLashHrs")}
-                      className="w-[155px] min-w-[155px] max-w-[155px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] cursor-pointer select-none hover:text-gray-900 transition-colors whitespace-nowrap"
-                      title="Sort by Valve Lash Hrs"
-                    >
-                      <div className="flex items-center gap-1 whitespace-nowrap">
-                        <span className="whitespace-nowrap">VALVE LASH HRS</span>
-                        <span className="shrink-0 text-gray-400">
-                          {sortField === "valveLashHrs" ? (
-                            sortAsc ? <ArrowUp className="w-3.5 h-3.5 text-orange-500" /> : <ArrowDown className="w-3.5 h-3.5 text-orange-500" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-30 hover:opacity-100" />
-                          )}
-                        </span>
-                      </div>
-                    </th>
-
-                    {/* DELIVERED TO (conditional for delivery/previous view) */}
-                    {(viewMode === "delivery" || viewMode === "previous") && (
-                      <th className={`w-[130px] min-w-[130px] max-w-[130px] px-2.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] ${viewMode === "previous" ? "border-r border-gray-200" : ""}`}>
-                        {viewMode === "previous" ? "PREV DELIVERED TO" : "DELIVERED TO"}
+                    {(viewMode === "delivery"
+                      ? [
+                          { label: "Date", align: "text-left px-5", sort: "tDate" },
+                          { label: "GENSET ID", align: "text-left px-5", sort: "generatorId" },
+                          { label: "Model", align: "text-left px-5", sort: "panel" },
+                          { label: "Status", align: "text-left px-5", sort: "status" },
+                          { label: "Rating", align: "text-left px-5", sort: "rating" },
+                          { label: "Hours", align: "text-left px-5", sort: "hours" },
+                          { label: "Remarks", align: "text-left px-5" },
+                          { label: "Delivered To", align: "text-left px-5" },
+                          { label: "R", align: "text-center px-3 w-14" },
+                          { label: "", align: "text-right pr-5 pl-2 w-24" },
+                        ]
+                      : viewMode === "previous"
+                        ? [
+                            { label: "Date", align: "text-left px-5", sort: "tDate" },
+                            { label: "GENSET ID", align: "text-left px-5", sort: "generatorId" },
+                            { label: "Model", align: "text-left px-5", sort: "panel" },
+                            { label: "Status", align: "text-left px-5", sort: "status" },
+                            { label: "Rating", align: "text-left px-5", sort: "rating" },
+                            { label: "Hours", align: "text-left px-5", sort: "hours" },
+                            { label: "Remarks", align: "text-left px-5" },
+                            { label: "Prev Delivered To", align: "text-left px-5" },
+                            { label: "", align: "text-right pr-5 pl-2 w-24" },
+                          ]
+                        : [
+                            { label: "Date", align: "text-left px-5", sort: "tDate" },
+                            { label: "GENSET ID", align: "text-left px-5", sort: "generatorId" },
+                            { label: "Model", align: "text-left px-5", sort: "panel" },
+                            { label: "Status", align: "text-left px-5", sort: "status" },
+                            { label: "Rating", align: "text-left px-5", sort: "rating" },
+                            { label: "Hours", align: "text-left px-5", sort: "hours" },
+                            { label: "Remarks", align: "text-left px-5" },
+                            { label: "D", align: "text-center px-3 w-14" },
+                            { label: "", align: "text-right pr-5 pl-2 w-24" },
+                          ]
+                    ).map((col, cIdx) => (
+                      <th
+                        key={col.label || `act-${cIdx}`}
+                        onClick={() => {
+                          if (col.sort) handleSort(col.sort as any);
+                        }}
+                        className={`py-2 text-xs font-semibold uppercase tracking-wide ${col.align} ${
+                          col.sort ? "cursor-pointer select-none hover:text-gray-900" : ""
+                        }`}
+                        style={{ color: "#6b7280" }}
+                      >
+                        {col.label}
                       </th>
-                    )}
-
-                    {/* D / R (deliver button, width ~50px) */}
-                    {viewMode !== "previous" && (
-                      <th className="w-[50px] min-w-[50px] max-w-[50px] px-2 py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-[#6B7280] border-r border-gray-200">
-                        {viewMode === "delivery" ? "R" : "D"}
-                      </th>
-                    )}
-
-                    {/* ACTIONS (width ~75px, sticky right) */}
-                    <th className="w-[75px] min-w-[75px] max-w-[75px] px-2 py-2.5 text-center text-xs font-semibold uppercase tracking-wider text-[#6B7280] sticky right-0 z-30 bg-gray-50 border-l border-gray-200 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)]">
-                      ACTIONS
-                    </th>
+                    ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200/80">
+                <tbody>
                   {isLoadingGenerators ? (
                     <tr>
-                      <td colSpan={viewMode === "delivery" ? 12 : 11} className="px-5 py-12 text-center text-sm text-gray-400">
-                        <div className="w-5 h-5 border-2 border-orange-200 border-t-orange-500 rounded-full animate-spin mx-auto mb-2" />
+                      <td colSpan={viewMode === "delivery" ? 11 : 10} className="px-5 py-10 text-center text-sm" style={{ color: "#9ca3af" }}>
                         Loading records...
                       </td>
                     </tr>
-                  ) : paginatedGenerators.length > 0 ? (
-                    paginatedGenerators.map((record) => {
+                  ) : generators.length > 0 ? (
+                    generators.map((record, idx) => {
                       const panel = getGeneratorPanel(record.generatorId, panels);
-                      const isDeliverable = (record.status === "Ready" || record.status === "Used Ready") && !isReadOnly;
-
                       return (
                         <tr
                           key={record.id}
-                          className="group h-[42px] even:bg-[#FAFAFA] hover:bg-[#F5F5F5] transition-colors"
+                          style={{ borderBottom: idx < generators.length - 1 ? "1px solid #f3f4f6" : "none" }}
+                          className="hover:bg-orange-50/40 transition-colors"
                           data-testid={`row-generator-${record.id}`}
                         >
-                          {/* Checkbox (sticky left) */}
-                          <td className="w-[40px] min-w-[40px] max-w-[40px] px-2.5 py-1 text-center sticky left-0 z-10 bg-white group-even:bg-[#FAFAFA] group-hover:bg-[#F5F5F5] border-r border-gray-200">
+                          <td className="pl-5 pr-3 py-2 w-12">
                             <input
                               type="checkbox"
                               checked={selectedRecordIds.has(record.id)}
                               onChange={(e) => {
                                 const newIds = new Set(selectedRecordIds);
-                                if (e.target.checked) newIds.add(record.id);
-                                else newIds.delete(record.id);
+                                if (e.target.checked) {
+                                  newIds.add(record.id);
+                                } else {
+                                  newIds.delete(record.id);
+                                }
                                 setSelectedRecordIds(newIds);
                               }}
                               className="rounded border-gray-300 text-orange-600 focus:ring-orange-500 h-4 w-4 cursor-pointer"
                             />
                           </td>
-
-                          {/* DATE (DD-MM-YYYY) */}
-                          <td className="w-[110px] min-w-[110px] max-w-[110px] px-2.5 py-1 text-xs font-medium text-gray-700 whitespace-nowrap">
+                          <td className="px-5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
                             {formatDate(record.tDate)}
                           </td>
-
-                          {/* GENSET ID (bold) */}
-                          <td className="w-[110px] min-w-[110px] max-w-[110px] px-2.5 py-1 text-xs font-bold text-gray-900 truncate">
-                            {record.generatorId}
+                          <td className="px-5 py-2 whitespace-nowrap">
+                            <span className="font-semibold text-xs" style={{ color: "#111827" }}>
+                              {record.generatorId}
+                            </span>
                           </td>
-
-                          {/* MODEL (chip in purple #6C4FE0) */}
-                          <td className="w-[80px] min-w-[80px] max-w-[80px] px-2.5 py-1">
+                          <td className="px-5 py-2 whitespace-nowrap">
                             {panel !== "Other" ? (
-                              <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-bold bg-[#f5f3ff] text-[#6C4FE0] border border-[#ede9fe]">
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold"
+                                style={{ background: "#f5f3ff", color: "#7c3aed" }}
+                              >
                                 {panel}
                               </span>
                             ) : (
-                              <span className="text-xs text-gray-400">—</span>
+                              <span className="text-xs" style={{ color: "#d1d5db" }}>—</span>
                             )}
                           </td>
-
-                          {/* STATUS (colored dot + label) */}
-                          <td className="w-[140px] min-w-[140px] max-w-[140px] px-2.5 py-1">
+                          <td className="px-5 py-2 whitespace-nowrap">
                             <StatusBadge status={record.status} />
                           </td>
-
-                          {/* RATING */}
-                          <td className="w-[90px] min-w-[90px] max-w-[90px] px-2.5 py-1 text-xs text-gray-600 font-medium truncate">
-                            {record.rating || "—"}
+                          <td className="px-5 py-2 whitespace-nowrap text-xs" style={{ color: "#6b7280" }}>
+                            {record.rating || "-"}
                           </td>
-
-                          {/* HOURS */}
-                          <td className="w-[80px] min-w-[80px] max-w-[80px] px-2.5 py-1 text-xs text-gray-700 font-semibold tabular-nums">
-                            {record.hours != null ? `${record.hours}h` : "—"}
+                          <td className="px-5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
+                            {record.hours != null ? `${record.hours}h` : "-"}
                           </td>
-
-                          {/* REMARKS (fixed width 220px, single-line ellipsis) */}
-                          <td className="w-[220px] min-w-[220px] max-w-[220px] px-2.5 py-1 text-xs truncate text-gray-700">
+                          <td className="px-5 py-2 max-w-xs md:max-w-md truncate text-xs" style={{ color: "#6b7280" }}>
                             <RemarksCell record={record} panel={panel} />
                           </td>
-
-                          {/* VALVE LASH HRS (fixed width 155px) */}
-                          <td className="w-[155px] min-w-[155px] max-w-[155px] px-2.5 py-1 text-xs text-gray-700 font-semibold tabular-nums truncate whitespace-nowrap">
-                            {record.valveLashHrs ? `${record.valveLashHrs}${/^\d+(\.\d+)?$/.test(String(record.valveLashHrs).trim()) ? 'h' : ''}` : "—"}
-                          </td>
-
-                          {/* DELIVERED TO */}
                           {(viewMode === "delivery" || viewMode === "previous") && (
-                            <td className={`w-[130px] min-w-[130px] max-w-[130px] px-2.5 py-1 text-xs font-medium text-gray-700 truncate ${viewMode === "previous" ? "border-r border-gray-200" : ""}`}>
-                              {record.deliveryTo || "—"}
+                            <td className="px-5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
+                              {record.deliveryTo || "-"}
                             </td>
                           )}
-
-                          {/* D / R (deliver button, outline box) */}
+                          {/* D / R — Delivery button (compact) */}
                           {viewMode !== "previous" && (
-                            <td className="w-[50px] min-w-[50px] max-w-[50px] px-1.5 py-1 text-center border-r border-gray-200">
+                            <td className="px-3 py-2 whitespace-nowrap w-14 text-center">
                               {viewMode === "delivery" ? (
                                 <button
                                   onClick={() => openReturnModal(record)}
                                   disabled={isReadOnly}
                                   title={isReadOnly ? "Disabled in view-only session" : "Return Generator"}
-                                  className="w-7 h-7 rounded border border-[#E23B3B] bg-[#E23B3B]/10 text-[#E23B3B] hover:bg-[#E23B3B]/20 transition-all active:scale-95 inline-flex items-center justify-center disabled:opacity-40"
+                                  className="p-1 rounded-lg transition-colors hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center"
+                                  style={{
+                                    background: "#fef2f2",
+                                    border: "1px solid #fee2e2",
+                                  }}
                                   data-testid={`button-return-${record.id}`}
                                 >
-                                  <Truck className="w-3.5 h-3.5" />
-                                </button>
-                              ) : isDeliverable ? (
-                                <button
-                                  onClick={() => openDeliveryModal(record)}
-                                  title="Deliver Generator"
-                                  className="w-7 h-7 rounded border border-[#2E9E44] bg-[#2E9E44]/10 text-[#2E9E44] hover:bg-[#2E9E44]/20 transition-all active:scale-95 inline-flex items-center justify-center"
-                                  data-testid={`button-deliver-${record.id}`}
-                                >
-                                  <Truck className="w-3.5 h-3.5" />
+                                  <Truck
+                                    className="w-3.5 h-3.5"
+                                    style={{ color: "#dc2626" }}
+                                  />
                                 </button>
                               ) : (
-                                <button
-                                  disabled
-                                  title="Only 'Ready' or 'Used Ready' generators can be delivered"
-                                  className="w-7 h-7 rounded border border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed inline-flex items-center justify-center"
-                                >
-                                  <Truck className="w-3.5 h-3.5" />
-                                </button>
+                                (() => {
+                                  const isDeliverable = (record.status === "Ready" || record.status === "Used Ready") && !isReadOnly;
+                                  const cfg = STATUS_CONFIG[record.status] ?? STATUS_CONFIG["On-Site"];
+                                  return (
+                                    <button
+                                      onClick={() => openDeliveryModal(record)}
+                                      disabled={!isDeliverable}
+                                      title={isReadOnly ? "Disabled in view-only session" : isDeliverable ? "Deliver Generator" : "Only 'Ready' or 'Used Ready' generators can be delivered"}
+                                      className="p-1 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed inline-flex items-center justify-center"
+                                      style={{
+                                        background: isDeliverable ? cfg.bg : "#f9fafb",
+                                        border: `1px solid ${isDeliverable ? cfg.dot : "#e5e7eb"}`,
+                                      }}
+                                      data-testid={`button-deliver-${record.id}`}
+                                    >
+                                      <Truck
+                                        className="w-3.5 h-3.5"
+                                        style={{ color: isDeliverable ? cfg.text : "#9ca3af" }}
+                                      />
+                                    </button>
+                                  );
+                                })()
                               )}
                             </td>
                           )}
-
-                          {/* ACTIONS (pencil, trash icon buttons, sticky right) */}
-                          <td className="w-[75px] min-w-[75px] max-w-[75px] px-1.5 py-1 text-center sticky right-0 z-10 bg-white group-even:bg-[#FAFAFA] group-hover:bg-[#F5F5F5] border-l border-gray-200 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.06)]">
-                            <div className="flex items-center justify-center gap-1">
+                          {/* Actions button (Edit / Delete) - right aligned */}
+                          <td className="pl-2 pr-5 py-2 whitespace-nowrap w-24 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => openEdit(record)}
                                 disabled={isReadOnly}
-                                className="p-1 rounded text-blue-600 hover:bg-blue-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="p-1 rounded-md hover:bg-blue-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 title={isReadOnly ? "Disabled in view-only session" : "Edit"}
                                 data-testid={`button-edit-${record.id}`}
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Edit2 className="w-3.5 h-3.5" style={{ color: isReadOnly ? "#9ca3af" : "#3b82f6" }} />
                               </button>
                               <button
                                 onClick={() => handleDelete(record.id)}
                                 disabled={isReadOnly}
-                                className="p-1 rounded text-red-500 hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="p-1 rounded-md hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 title={isReadOnly ? "Disabled in view-only session" : "Delete"}
                                 data-testid={`button-delete-${record.id}`}
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" style={{ color: isReadOnly ? "#9ca3af" : "#ef4444" }} />
                               </button>
                             </div>
                           </td>
@@ -2528,10 +2487,10 @@ export default function Dashboard() {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={viewMode === "delivery" ? 12 : 11} className="px-5 py-14 text-center">
-                        <div className="flex flex-col items-center gap-2.5">
-                          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-orange-50">
-                            <Database className="w-5 h-5 text-orange-500" />
+                      <td colSpan={viewMode === "delivery" ? 11 : 10} className="px-4 py-12 text-center">
+                        <div className="flex flex-col items-center gap-2">
+                          <div className="w-9 h-9 rounded-full flex items-center justify-center bg-orange-50">
+                            <Database className="w-4 h-4 text-orange-500" />
                           </div>
                           <p className="text-sm font-semibold text-gray-800">No records found</p>
                           <p className="text-xs text-gray-500">
@@ -2545,64 +2504,20 @@ export default function Dashboard() {
               </table>
             </div>
 
-            {/* MUI X DataGrid Compact Footer: "Showing X records" + pagination controls */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-2.5 border-t border-gray-200 bg-white text-xs text-gray-600">
-              <div className="flex items-center gap-2">
+            {generators.length > 0 && (
+              <div className="px-4 py-2 border-t border-gray-100 text-xs flex items-center justify-between" style={{ color: "#9ca3af" }}>
                 <span>
-                  Showing {totalRecords === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalRecords)} of {totalRecords} records
+                  Showing {generators.length} record{generators.length !== 1 ? "s" : ""}
+                  {selectedCPanel && ` in ${panels.find(p => p.id === selectedCPanel)?.label}`}
                 </span>
                 {selectedRecordIds.size > 0 && (
-                  <span className="font-semibold text-orange-600 ml-1">
+                  <span className="font-semibold text-orange-600">
                     • {selectedRecordIds.size} selected
                   </span>
                 )}
               </div>
-
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-gray-500 text-[11px]">Rows per page:</span>
-                  <select
-                    value={pageSize}
-                    onChange={(e) => {
-                      setPageSize(Number(e.target.value));
-                      setPage(1);
-                    }}
-                    className="h-7 px-2 bg-gray-50 border border-gray-200 rounded text-xs font-medium text-gray-700 focus:outline-none focus:ring-1 focus:ring-orange-500 cursor-pointer"
-                  >
-                    <option value={15}>15</option>
-                    <option value={25}>25</option>
-                    <option value={50}>50</option>
-                    <option value={100}>100</option>
-                    <option value={200}>200</option>
-                    <option value={300}>300</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <span className="text-gray-500 text-[11px] mr-1">
-                    Page {page} of {totalPages}
-                  </span>
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page <= 1}
-                    className="p-1 rounded border border-gray-200 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                    title="Previous Page"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page >= totalPages}
-                    className="p-1 rounded border border-gray-200 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                    title="Next Page"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
-
         </div>
       </main>
 
@@ -2728,46 +2643,25 @@ export default function Dashboard() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="rating"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="text-sm font-medium" style={{ color: "#374151" }}>Rating</FormLabel>
-                            <FormControl>
-                              <Input
-                                placeholder="e.g. 500kVA, Good"
-                                className="h-10 bg-gray-50 border-gray-200"
-                                data-testid="input-rating"
-                                {...field}
-                                value={field.value ?? ""}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="valveLashHrs"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="text-sm font-medium" style={{ color: "#374151" }}>Valve Lash Hrs</FormLabel>
-                            <FormControl>
-                              <Input
-                                placeholder="e.g. 250h or 500"
-                                className="h-10 bg-gray-50 border-gray-200"
-                                data-testid="input-valve-lash-hrs"
-                                {...field}
-                                value={field.value ?? ""}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
+                    <FormField
+                      control={form.control}
+                      name="rating"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-sm font-medium" style={{ color: "#374151" }}>Rating</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="e.g. 500kVA, Good"
+                              className="h-10 bg-gray-50 border-gray-200"
+                              data-testid="input-rating"
+                              {...field}
+                              value={field.value ?? ""}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
                     <FormField
                       control={form.control}
@@ -3105,6 +2999,35 @@ export default function Dashboard() {
                   </Select>
                 </div>
                 <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label
+                      className="text-sm font-medium text-gray-700"
+                      style={{ fontFamily: "Google_Sans, 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
+                    >
+                      Hours
+                    </label>
+                    {returnModalRecord.hours != null && (
+                      <span
+                        className="text-xs text-gray-400 font-medium"
+                        style={{ fontFamily: "Google_Sans, 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
+                      >
+                        Current: {returnModalRecord.hours}h
+                      </span>
+                    )}
+                  </div>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="Enter hours"
+                    value={returnHours}
+                    onChange={(e) => setReturnHours(e.target.value)}
+                    className="h-10 border-gray-200 bg-gray-50 focus-visible:ring-[#ff6c00]"
+                    style={{ fontFamily: "Google_Sans, 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
+                    data-testid="input-return-hours"
+                  />
+                </div>
+                <div>
                   <label
                     className="text-sm font-medium text-gray-700 block mb-1"
                     style={{ fontFamily: "Google_Sans, 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
@@ -3356,6 +3279,7 @@ export default function Dashboard() {
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         user={user as any}
+        onLogout={handleLogout}
       />
 
       {/* ── Sheet Password Modal ── */}
@@ -3705,86 +3629,372 @@ export default function Dashboard() {
         )}
       </AnimatePresence>
       {/* Bottom Navigation Bar for Mobile View */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/80 px-2 py-1.5 grid grid-cols-5 items-center justify-items-center md:hidden shadow-lg">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 px-2 pt-1 pb-2 grid grid-cols-5 items-center justify-items-center md:hidden shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         {/* 1. Home Button */}
         <button
           type="button"
           onClick={() => {
+            setActiveBottomNav("home");
             setViewMode("main");
             setStatusFilter("all");
             setSearch("");
             setSelectedCPanel(null);
             setShowCPanel(false);
+            setIsMobileActionsOpen(false);
+            setIsGuestModalOpen(false);
+            setIsProfileOpen(false);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
-          className="flex flex-col items-center gap-0.5 text-gray-700 hover:text-orange-500 transition-colors p-1 cursor-pointer w-full"
+          className="relative flex flex-col items-center justify-center py-0.5 px-1 w-full transition-all group cursor-pointer"
           title="Home Dashboard"
+          data-testid="bottom-nav-home"
         >
-          <Home className="w-5 h-5 text-gray-700 hover:text-orange-500" />
-          <span className="text-[10px] font-semibold text-gray-700">Home</span>
+          <div className="relative flex items-center justify-center px-2.5 py-0.5 rounded-full transition-all duration-200">
+            {activeBottomNav === "home" && (
+              <motion.div
+                layoutId="bottomNavActivePill"
+                className="absolute inset-0 rounded-full bg-orange-500/15 border border-orange-500/25 shadow-xs shadow-orange-500/10"
+                transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              />
+            )}
+            <MdHome
+              className={`w-5 h-5 transition-all duration-200 ${
+                activeBottomNav === "home"
+                  ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
+                  : "text-gray-500 group-hover:text-gray-800"
+              }`}
+            />
+          </div>
+          <span
+            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${
+              activeBottomNav === "home" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
+            }`}
+          >
+            Home
+          </span>
         </button>
 
         {/* 2. Network / Guest Users Icon */}
         <button
           type="button"
-          onClick={() => setIsGuestModalOpen(true)}
-          className="flex flex-col items-center gap-0.5 text-gray-700 hover:text-orange-500 transition-colors p-1 cursor-pointer w-full"
+          onClick={() => {
+            setActiveBottomNav("network");
+            setIsMobileActionsOpen(false);
+            setIsProfileOpen(false);
+            setIsGuestModalOpen(true);
+          }}
+          className="relative flex flex-col items-center justify-center py-0.5 px-1 w-full transition-all group cursor-pointer"
           title="Network Accounts"
+          data-testid="bottom-nav-network"
         >
-          <Users className="w-5 h-5 text-gray-700 hover:text-orange-500" />
-          <span className="text-[10px] font-semibold text-gray-700">Network</span>
-        </button>
-
-        {/* 3. Center Add Record Prominent Button */}
-        <button
-          type="button"
-          onClick={() => {
-            if (isReadOnly) {
-              toast({ title: "View-only Mode", description: "You are logged in as a guest. Creating records is disabled.", variant: "destructive" });
-              return;
-            }
-            openAdd();
-          }}
-          className="w-12 h-12 rounded-full text-white flex items-center justify-center shadow-lg shadow-orange-500/30 transition-transform active:scale-90 -mt-5 bg-[#ff6c00] cursor-pointer"
-          title="Add Record"
-        >
-          <Plus className="w-6 h-6 text-white" />
-        </button>
-
-        {/* 4. Notification Icon with Red Badge */}
-        <button
-          type="button"
-          onClick={() => {
-            toast({
-              title: "Notifications",
-              description: "No new notifications. System operating normally.",
-            });
-          }}
-          className="flex flex-col items-center gap-0.5 text-gray-700 hover:text-orange-500 transition-colors p-1 relative cursor-pointer w-full"
-          title="Notifications"
-        >
-          <div className="relative">
-            <Bell className="w-5 h-5 text-gray-700 hover:text-orange-500" />
-            <span className="absolute -top-1 -right-1.5 w-4 h-4 rounded-full bg-red-500 text-white font-bold text-[9px] flex items-center justify-center shadow-xs">
-              1
-            </span>
+          <div className="relative flex items-center justify-center px-2.5 py-0.5 rounded-full transition-all duration-200">
+            {activeBottomNav === "network" && (
+              <motion.div
+                layoutId="bottomNavActivePill"
+                className="absolute inset-0 rounded-full bg-orange-500/15 border border-orange-500/25 shadow-xs shadow-orange-500/10"
+                transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              />
+            )}
+            <MdPeopleAlt
+              className={`w-5 h-5 transition-all duration-200 ${
+                activeBottomNav === "network"
+                  ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
+                  : "text-gray-500 group-hover:text-gray-800"
+              }`}
+            />
           </div>
-          <span className="text-[10px] font-semibold text-gray-700">Alerts</span>
+          <span
+            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${
+              activeBottomNav === "network" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
+            }`}
+          >
+            Network
+          </span>
         </button>
 
-        {/* 5. Profile Avatar Icon at Bottom Right */}
+        {/* 3. Center Add Record YouTube-style Circular Plus Button (Medium compact size) */}
+        <div className="flex flex-col items-center justify-center py-0.5 px-1 w-full">
+          <button
+            type="button"
+            onClick={() => {
+              if (isReadOnly) {
+                toast({
+                  title: "View-only Mode",
+                  description: "You are logged in as a guest. Creating records is disabled.",
+                  variant: "destructive",
+                });
+                return;
+              }
+              openAdd();
+            }}
+            className="w-[28px] h-[28px] rounded-full border-[1.4px] border-gray-800 flex items-center justify-center transition-all duration-150 active:scale-90 hover:scale-105 hover:border-[#ff6c00] hover:text-[#ff6c00] text-gray-800 bg-white hover:bg-orange-50/40 shadow-xs cursor-pointer group"
+            title="Add Record"
+            data-testid="bottom-nav-add"
+          >
+            <svg
+              className="w-3.5 h-3.5 transition-colors group-hover:text-[#ff6c00]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* 4. Download & Quick Actions Button */}
         <button
           type="button"
-          onClick={() => setIsProfileOpen(true)}
-          className="flex flex-col items-center gap-0.5 text-gray-700 hover:text-orange-500 transition-colors p-1 cursor-pointer w-full"
+          id="nav-button-mobile-actions"
+          onClick={() => {
+            setActiveBottomNav("download");
+            setIsGuestModalOpen(false);
+            setIsProfileOpen(false);
+            setIsMobileActionsOpen((prev) => !prev);
+          }}
+          className="relative flex flex-col items-center justify-center py-0.5 px-1 w-full transition-all group cursor-pointer"
+          title="Download & Quick Actions"
+          data-testid="bottom-nav-download"
+        >
+          <div className="relative flex items-center justify-center px-2.5 py-0.5 rounded-full transition-all duration-200">
+            {activeBottomNav === "download" && (
+              <motion.div
+                layoutId="bottomNavActivePill"
+                className="absolute inset-0 rounded-full bg-orange-500/15 border border-orange-500/25 shadow-xs shadow-orange-500/10"
+                transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              />
+            )}
+            <div className="relative">
+              <MdFileDownload
+                className={`w-5 h-5 transition-all duration-200 ${
+                  activeBottomNav === "download"
+                    ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
+                    : "text-gray-500 group-hover:text-gray-800"
+                }`}
+              />
+              {isRefreshing && (
+                <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-orange-500 animate-ping" />
+              )}
+            </div>
+          </div>
+          <span
+            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${
+              activeBottomNav === "download" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
+            }`}
+          >
+            Download
+          </span>
+        </button>
+
+        {/* 5. Profile Icon at Bottom Right */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveBottomNav("profile");
+            setIsMobileActionsOpen(false);
+            setIsGuestModalOpen(false);
+            setIsProfileOpen(true);
+          }}
+          className="relative flex flex-col items-center justify-center py-0.5 px-1 w-full transition-all group cursor-pointer"
           title="Profile Settings"
+          data-testid="bottom-nav-profile"
         >
-          <div className="w-5.5 h-5.5 rounded-full flex items-center justify-center font-bold text-white text-[10px]" style={{ background: "#ff6c00" }}>
-            {user.username[0].toUpperCase()}
+          <div className="relative flex items-center justify-center px-2.5 py-0.5 rounded-full transition-all duration-200">
+            {activeBottomNav === "profile" && (
+              <motion.div
+                layoutId="bottomNavActivePill"
+                className="absolute inset-0 rounded-full bg-orange-500/15 border border-orange-500/25 shadow-xs shadow-orange-500/10"
+                transition={{ type: "spring", stiffness: 450, damping: 32 }}
+              />
+            )}
+            <MdAccountCircle
+              className={`w-5 h-5 transition-all duration-200 ${
+                activeBottomNav === "profile"
+                  ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
+                  : "text-gray-500 group-hover:text-gray-800"
+              }`}
+            />
           </div>
-          <span className="text-[10px] font-semibold text-gray-700">Profile</span>
+          <span
+            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${
+              activeBottomNav === "profile" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
+            }`}
+          >
+            Profile
+          </span>
         </button>
       </div>
+
+      {/* Mobile Actions Drawer / Bottom Sheet (shows Refresh, Download, Open Sheet) */}
+      <AnimatePresence>
+        {isMobileActionsOpen && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center md:hidden">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsMobileActionsOpen(false)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            />
+
+            {/* Bottom Sheet Modal */}
+            <motion.div
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="relative w-full max-w-lg bg-white rounded-t-3xl shadow-2xl border-t border-gray-100 p-5 pb-8 z-10 overflow-hidden"
+            >
+              {/* Drag Pill */}
+              <div className="w-12 h-1.5 bg-gray-300 rounded-full mx-auto mb-4" />
+
+              {/* Sheet Header */}
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center border border-orange-100 shadow-xs">
+                    <Download className="w-4.5 h-4.5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-gray-900 text-base leading-tight">Quick Actions & Download</h3>
+                    <p className="text-xs text-gray-500 mt-0.5">Sync records, download PDF or open sheet</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileActionsOpen(false)}
+                  className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* 3 Action Buttons */}
+              <div className="space-y-2.5">
+                {/* 1. Refresh Data */}
+                <button
+                  type="button"
+                  id="mobile-action-refresh"
+                  onClick={() => {
+                    handleRefresh();
+                    setIsMobileActionsOpen(false);
+                  }}
+                  disabled={isRefreshing}
+                  className="w-full flex items-center gap-3.5 p-3 rounded-2xl border border-gray-200 bg-white hover:bg-orange-50/40 hover:border-orange-300 active:scale-[0.98] transition-all text-left shadow-xs cursor-pointer group disabled:opacity-60"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-orange-500/20 group-hover:scale-105 transition-transform">
+                    <RefreshCw className={`w-5 h-5 ${isRefreshing ? "animate-spin" : ""}`} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-sm font-bold text-gray-900 group-hover:text-orange-600 transition-colors">
+                        Refresh
+                      </span>
+                      {isRefreshing ? (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 animate-pulse">
+                          Syncing...
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                          Instant Sync
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500 truncate mt-0.5">
+                      Fetch latest generator records from server
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-orange-500 group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
+
+                {/* 2. Download Data */}
+                <button
+                  type="button"
+                  id="mobile-action-download"
+                  onClick={() => {
+                    setIsMobileActionsOpen(false);
+                    setIsDownloadModalOpen(true);
+                  }}
+                  className="w-full flex items-center gap-3.5 p-3 rounded-2xl border border-gray-200 bg-white hover:bg-blue-50/40 hover:border-blue-300 active:scale-[0.98] transition-all text-left shadow-xs cursor-pointer group"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-500/20 group-hover:scale-105 transition-transform">
+                    <Download className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-sm font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
+                        Download
+                      </span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                        PDF / Print
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-500 truncate mt-0.5">
+                      Export reports as PDF or print records
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
+
+                {/* 3. Open Sheet */}
+                {(user as any)?.sheetLink ? (
+                  <button
+                    type="button"
+                    id="mobile-action-opensheet"
+                    onClick={() => {
+                      setIsMobileActionsOpen(false);
+                      openSheetPasswordModal();
+                    }}
+                    className="w-full flex items-center gap-3.5 p-3 rounded-2xl border border-gray-200 bg-white hover:bg-emerald-50/40 hover:border-emerald-300 active:scale-[0.98] transition-all text-left shadow-xs cursor-pointer group"
+                  >
+                    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#ff6c00] to-orange-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-orange-500/20 group-hover:scale-105 transition-transform">
+                      <Lock className="w-5 h-5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-sm font-bold text-gray-900 group-hover:text-[#ff6c00] transition-colors">
+                          Open Sheet
+                        </span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 flex items-center gap-1">
+                          <ExternalLink className="w-2.5 h-2.5" />
+                          Live Sync
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate mt-0.5">
+                        Access live Google Sheet (password required)
+                      </p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-[#ff6c00] group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </button>
+                ) : (
+                  <div className="p-3 rounded-2xl border border-dashed border-gray-200 bg-gray-50/70 flex items-center gap-3 text-xs text-gray-500">
+                    <div className="w-10 h-10 rounded-xl bg-gray-200 text-gray-400 flex items-center justify-center shrink-0">
+                      <Lock className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-700">Open Sheet (Not Configured)</p>
+                      <p className="text-[11px] text-gray-400">Add Google Sheet URL in profile settings</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Close Button */}
+              <button
+                type="button"
+                onClick={() => setIsMobileActionsOpen(false)}
+                className="mt-3.5 w-full py-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold transition-colors text-center cursor-pointer"
+              >
+                Close
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Guest / Network Accounts Modal */}
       <AnimatePresence>

@@ -30,8 +30,13 @@ import type {
   GeneratorUpdate,
   HealthStatus,
   ListGeneratorsParams,
+  ListPanelsParams,
   LoginInput,
   MessageResponse,
+  PanelInput,
+  PanelRecord,
+  PanelStats,
+  PanelUpdate,
   RegisterInput,
   UpdateDemoUserInput,
   UpdateMeInput,
@@ -1226,5 +1231,456 @@ export const useDeleteGenerator = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteGeneratorMutationOptions(options));
+    }
+
+export const getListPanelsUrl = (params?: ListPanelsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/panels?${stringifiedParams}` : `/api/panels`
+}
+
+/**
+ * @summary List all panel records with optional filters
+ */
+export const listPanels = async (params?: ListPanelsParams, options?: RequestInit): Promise<PanelRecord[]> => {
+
+  return customFetch<PanelRecord[]>(getListPanelsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPanelsQueryKey = (params?: ListPanelsParams,) => {
+    return [
+    `/api/panels`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPanelsQueryOptions = <TData = Awaited<ReturnType<typeof listPanels>>, TError = ErrorType<unknown>>(params?: ListPanelsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPanels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPanelsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPanels>>> = ({ signal }) => listPanels(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPanels>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPanelsQueryResult = NonNullable<Awaited<ReturnType<typeof listPanels>>>
+export type ListPanelsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all panel records with optional filters
+ */
+
+export function useListPanels<TData = Awaited<ReturnType<typeof listPanels>>, TError = ErrorType<unknown>>(
+ params?: ListPanelsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPanels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPanelsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreatePanelUrl = () => {
+
+
+
+
+  return `/api/panels`
+}
+
+/**
+ * @summary Create a new panel record
+ */
+export const createPanel = async (panelInput: PanelInput, options?: RequestInit): Promise<PanelRecord> => {
+
+  return customFetch<PanelRecord>(getCreatePanelUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      panelInput,)
+  }
+);}
+
+
+
+
+export const getCreatePanelMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPanel>>, TError,{data: BodyType<PanelInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPanel>>, TError,{data: BodyType<PanelInput>}, TContext> => {
+
+const mutationKey = ['createPanel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPanel>>, {data: BodyType<PanelInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPanel(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePanelMutationResult = NonNullable<Awaited<ReturnType<typeof createPanel>>>
+    export type CreatePanelMutationBody = BodyType<PanelInput>
+    export type CreatePanelMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a new panel record
+ */
+export const useCreatePanel = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPanel>>, TError,{data: BodyType<PanelInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPanel>>,
+        TError,
+        {data: BodyType<PanelInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePanelMutationOptions(options));
+    }
+
+export const getGetPanelStatsUrl = () => {
+
+
+
+
+  return `/api/panels/stats`
+}
+
+/**
+ * @summary Summary statistics for panels
+ */
+export const getPanelStats = async ( options?: RequestInit): Promise<PanelStats> => {
+
+  return customFetch<PanelStats>(getGetPanelStatsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPanelStatsQueryKey = () => {
+    return [
+    `/api/panels/stats`
+    ] as const;
+    }
+
+
+export const getGetPanelStatsQueryOptions = <TData = Awaited<ReturnType<typeof getPanelStats>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPanelStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPanelStatsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPanelStats>>> = ({ signal }) => getPanelStats({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPanelStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPanelStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getPanelStats>>>
+export type GetPanelStatsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Summary statistics for panels
+ */
+
+export function useGetPanelStats<TData = Awaited<ReturnType<typeof getPanelStats>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPanelStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPanelStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetPanelUrl = (id: number,) => {
+
+
+
+
+  return `/api/panels/${id}`
+}
+
+/**
+ * @summary Get a panel record by ID
+ */
+export const getPanel = async (id: number, options?: RequestInit): Promise<PanelRecord> => {
+
+  return customFetch<PanelRecord>(getGetPanelUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPanelQueryKey = (id: number,) => {
+    return [
+    `/api/panels/${id}`
+    ] as const;
+    }
+
+
+export const getGetPanelQueryOptions = <TData = Awaited<ReturnType<typeof getPanel>>, TError = ErrorType<ErrorResponse>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPanel>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPanelQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPanel>>> = ({ signal }) => getPanel(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPanel>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPanelQueryResult = NonNullable<Awaited<ReturnType<typeof getPanel>>>
+export type GetPanelQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get a panel record by ID
+ */
+
+export function useGetPanel<TData = Awaited<ReturnType<typeof getPanel>>, TError = ErrorType<ErrorResponse>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPanel>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPanelQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdatePanelUrl = (id: number,) => {
+
+
+
+
+  return `/api/panels/${id}`
+}
+
+/**
+ * @summary Update a panel record
+ */
+export const updatePanel = async (id: number,
+    panelUpdate: PanelUpdate, options?: RequestInit): Promise<PanelRecord> => {
+
+  return customFetch<PanelRecord>(getUpdatePanelUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      panelUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdatePanelMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePanel>>, TError,{id: number;data: BodyType<PanelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePanel>>, TError,{id: number;data: BodyType<PanelUpdate>}, TContext> => {
+
+const mutationKey = ['updatePanel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePanel>>, {id: number;data: BodyType<PanelUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePanel(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePanelMutationResult = NonNullable<Awaited<ReturnType<typeof updatePanel>>>
+    export type UpdatePanelMutationBody = BodyType<PanelUpdate>
+    export type UpdatePanelMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Update a panel record
+ */
+export const useUpdatePanel = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePanel>>, TError,{id: number;data: BodyType<PanelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePanel>>,
+        TError,
+        {id: number;data: BodyType<PanelUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdatePanelMutationOptions(options));
+    }
+
+export const getDeletePanelUrl = (id: number,) => {
+
+
+
+
+  return `/api/panels/${id}`
+}
+
+/**
+ * @summary Delete a panel record
+ */
+export const deletePanel = async (id: number, options?: RequestInit): Promise<MessageResponse> => {
+
+  return customFetch<MessageResponse>(getDeletePanelUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeletePanelMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePanel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePanel>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deletePanel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePanel>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deletePanel(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePanelMutationResult = NonNullable<Awaited<ReturnType<typeof deletePanel>>>
+
+    export type DeletePanelMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Delete a panel record
+ */
+export const useDeletePanel = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePanel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deletePanel>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeletePanelMutationOptions(options));
     }
 

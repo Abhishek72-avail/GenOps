@@ -47,12 +47,14 @@ import {
   ShieldCheck,
   Zap,
   Key,
+  LogOut,
 } from "lucide-react";
 
 interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: User & { isDemoUser?: boolean; permissions?: string; sheetLink?: string };
+  onLogout?: () => void;
 }
 
 const DURATION_OPTIONS = [
@@ -63,7 +65,7 @@ const DURATION_OPTIONS = [
   { value: "1m", label: "1 Month" },
 ];
 
-export function ProfileModal({ isOpen, onClose, user }: ProfileModalProps) {
+export function ProfileModal({ isOpen, onClose, user, onLogout }: ProfileModalProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -397,6 +399,23 @@ export function ProfileModal({ isOpen, onClose, user }: ProfileModalProps) {
                         : "You can view generator data and export reports. Modifying or deleting records is restricted."}
                     </p>
                   </div>
+                </div>
+              )}
+
+              {/* Account Sign Out / Logout */}
+              {onLogout && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onLogout();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border border-red-200 bg-red-50/60 hover:bg-red-100/80 text-red-600 text-xs sm:text-sm font-bold transition-all active:scale-[0.99] shadow-xs cursor-pointer group"
+                  >
+                    <LogOut className="w-4 h-4 text-red-500 group-hover:-translate-x-0.5 transition-transform" />
+                    <span>Logout Account</span>
+                  </button>
                 </div>
               )}
             </TabsContent>

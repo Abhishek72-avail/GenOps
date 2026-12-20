@@ -133,10 +133,83 @@ export interface GeneratorStats {
   previousDelivery: number;
 }
 
+export interface PanelRecord {
+  id: number;
+  tDate: string;
+  /** @nullable */
+  orderNo?: string | null;
+  serialNo: string;
+  model: string;
+  category: string;
+  /** @nullable */
+  amps?: string | null;
+  /** @nullable */
+  notification?: string | null;
+  /** @nullable */
+  smuHrs?: number | null;
+  /** @nullable */
+  remarks?: string | null;
+  /** @nullable */
+  deliveryStatus?: string | null;
+  /** @nullable */
+  deliveryTo?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PanelInput {
+  tDate: string;
+  orderNo?: string;
+  serialNo: string;
+  model?: string;
+  category?: string;
+  amps?: string;
+  notification?: string;
+  smuHrs?: number;
+  remarks?: string;
+}
+
+export interface PanelUpdate {
+  tDate?: string;
+  orderNo?: string;
+  serialNo?: string;
+  model?: string;
+  category?: string;
+  amps?: string;
+  notification?: string;
+  smuHrs?: number;
+  remarks?: string;
+  deliveryStatus?: string;
+  /** @nullable */
+  deliveryTo?: string | null;
+}
+
+export type PanelStatsByCategoryItem = {
+  category: string;
+  count: number;
+};
+
+export interface PanelStats {
+  total: number;
+  byCategory: PanelStatsByCategoryItem[];
+  currentDelivery: number;
+  previousDelivery: number;
+}
+
 export type ListGeneratorsParams = {
 search?: string;
 status?: string;
 generatorId?: string;
+dateFrom?: string;
+dateTo?: string;
+};
+
+export type ListPanelsParams = {
+search?: string;
+category?: string;
+model?: string;
+serialNo?: string;
+orderNo?: string;
 dateFrom?: string;
 dateTo?: string;
 };

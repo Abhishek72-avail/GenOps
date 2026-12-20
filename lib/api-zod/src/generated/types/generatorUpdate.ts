@@ -12,7 +12,7 @@ export interface GeneratorUpdate {
   status?: string;
   rating?: string;
   hours?: number;
-  valveLashHrs?: string | null;
+  valveLashHrs?: string;
   remarks?: string;
   deliveryStatus?: string;
   /** @nullable */

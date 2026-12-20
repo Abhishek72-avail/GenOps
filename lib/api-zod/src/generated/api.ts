@@ -186,10 +186,10 @@ export const CreateGeneratorBody = zod.object({
   "tDate": zod.string(),
   "generatorId": zod.string(),
   "status": zod.string(),
-  "rating": zod.string().nullish(),
-  "hours": zod.number().nullish(),
-  "valveLashHrs": zod.string().nullish(),
-  "remarks": zod.string().nullish()
+  "rating": zod.string().optional(),
+  "hours": zod.number().optional(),
+  "valveLashHrs": zod.string().optional(),
+  "remarks": zod.string().optional()
 })
 
 
@@ -243,10 +243,10 @@ export const UpdateGeneratorBody = zod.object({
   "tDate": zod.string().optional(),
   "generatorId": zod.string().optional(),
   "status": zod.string().optional(),
-  "rating": zod.string().nullish(),
-  "hours": zod.number().nullish(),
-  "valveLashHrs": zod.string().nullish(),
-  "remarks": zod.string().nullish(),
+  "rating": zod.string().optional(),
+  "hours": zod.number().optional(),
+  "valveLashHrs": zod.string().optional(),
+  "remarks": zod.string().optional(),
   "deliveryStatus": zod.string().optional(),
   "deliveryTo": zod.string().nullish()
 })
@@ -275,6 +275,144 @@ export const DeleteGeneratorParams = zod.object({
 })
 
 export const DeleteGeneratorResponse = zod.object({
+  "message": zod.string()
+})
+
+
+/**
+ * @summary List all panel records with optional filters
+ */
+export const ListPanelsQueryParams = zod.object({
+  "search": zod.coerce.string().optional(),
+  "category": zod.coerce.string().optional(),
+  "model": zod.coerce.string().optional(),
+  "serialNo": zod.coerce.string().optional(),
+  "orderNo": zod.coerce.string().optional(),
+  "dateFrom": zod.coerce.string().optional(),
+  "dateTo": zod.coerce.string().optional()
+})
+
+export const ListPanelsResponseItem = zod.object({
+  "id": zod.number(),
+  "tDate": zod.string(),
+  "orderNo": zod.string().nullish(),
+  "serialNo": zod.string(),
+  "model": zod.string(),
+  "category": zod.string(),
+  "amps": zod.string().nullish(),
+  "notification": zod.string().nullish(),
+  "smuHrs": zod.number().nullish(),
+  "remarks": zod.string().nullish(),
+  "deliveryStatus": zod.string().nullish(),
+  "deliveryTo": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListPanelsResponse = zod.array(ListPanelsResponseItem)
+
+
+/**
+ * @summary Create a new panel record
+ */
+export const CreatePanelBody = zod.object({
+  "tDate": zod.string(),
+  "orderNo": zod.string().optional(),
+  "serialNo": zod.string(),
+  "model": zod.string().optional(),
+  "category": zod.string().optional(),
+  "amps": zod.string().optional(),
+  "notification": zod.string().optional(),
+  "smuHrs": zod.number().optional(),
+  "remarks": zod.string().optional()
+})
+
+
+/**
+ * @summary Summary statistics for panels
+ */
+export const GetPanelStatsResponse = zod.object({
+  "total": zod.number(),
+  "byCategory": zod.array(zod.object({
+  "category": zod.string(),
+  "count": zod.number()
+})),
+  "currentDelivery": zod.number(),
+  "previousDelivery": zod.number()
+})
+
+
+/**
+ * @summary Get a panel record by ID
+ */
+export const GetPanelParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetPanelResponse = zod.object({
+  "id": zod.number(),
+  "tDate": zod.string(),
+  "orderNo": zod.string().nullish(),
+  "serialNo": zod.string(),
+  "model": zod.string(),
+  "category": zod.string(),
+  "amps": zod.string().nullish(),
+  "notification": zod.string().nullish(),
+  "smuHrs": zod.number().nullish(),
+  "remarks": zod.string().nullish(),
+  "deliveryStatus": zod.string().nullish(),
+  "deliveryTo": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Update a panel record
+ */
+export const UpdatePanelParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdatePanelBody = zod.object({
+  "tDate": zod.string().optional(),
+  "orderNo": zod.string().optional(),
+  "serialNo": zod.string().optional(),
+  "model": zod.string().optional(),
+  "category": zod.string().optional(),
+  "amps": zod.string().optional(),
+  "notification": zod.string().optional(),
+  "smuHrs": zod.number().optional(),
+  "remarks": zod.string().optional(),
+  "deliveryStatus": zod.string().optional(),
+  "deliveryTo": zod.string().nullish()
+})
+
+export const UpdatePanelResponse = zod.object({
+  "id": zod.number(),
+  "tDate": zod.string(),
+  "orderNo": zod.string().nullish(),
+  "serialNo": zod.string(),
+  "model": zod.string(),
+  "category": zod.string(),
+  "amps": zod.string().nullish(),
+  "notification": zod.string().nullish(),
+  "smuHrs": zod.number().nullish(),
+  "remarks": zod.string().nullish(),
+  "deliveryStatus": zod.string().nullish(),
+  "deliveryTo": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Delete a panel record
+ */
+export const DeletePanelParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeletePanelResponse = zod.object({
   "message": zod.string()
 })
 
