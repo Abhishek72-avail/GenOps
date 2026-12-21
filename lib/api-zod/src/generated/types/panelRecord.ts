@@ -11,7 +11,8 @@ export interface PanelRecord {
   tDate: string;
   /** @nullable */
   orderNo?: string | null;
-  serialNo: string;
+  /** @nullable */
+  serialNo?: string | null;
   model: string;
   category: string;
   /** @nullable */

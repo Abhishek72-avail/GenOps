@@ -138,7 +138,8 @@ export interface PanelRecord {
   tDate: string;
   /** @nullable */
   orderNo?: string | null;
-  serialNo: string;
+  /** @nullable */
+  serialNo?: string | null;
   model: string;
   category: string;
   /** @nullable */
@@ -160,7 +161,8 @@ export interface PanelRecord {
 export interface PanelInput {
   tDate: string;
   orderNo?: string;
-  serialNo: string;
+  /** @nullable */
+  serialNo?: string | null;
   model?: string;
   category?: string;
   amps?: string;
@@ -172,7 +174,8 @@ export interface PanelInput {
 export interface PanelUpdate {
   tDate?: string;
   orderNo?: string;
-  serialNo?: string;
+  /** @nullable */
+  serialNo?: string | null;
   model?: string;
   category?: string;
   amps?: string;

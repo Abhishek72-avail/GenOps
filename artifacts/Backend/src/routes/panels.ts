@@ -121,25 +121,30 @@ router.post("/panels", async (req, res): Promise<void> => {
     return;
   }
 
-  // Check if a panel with the same serialNo already exists for this user
-  const existing = await db
-    .select()
-    .from(panelsTable)
-    .where(
-      and(
-        eq(panelsTable.userId, userId),
-        ilike(panelsTable.serialNo, parsed.data.serialNo.trim())
-      )
-    );
-  if (existing.length > 0) {
-    res.status(400).json({ error: "This serial number already exists" });
-    return;
+  const trimmedSerial = parsed.data.serialNo?.trim() || "";
+
+  // Check if a panel with the same serialNo already exists for this user (only when provided)
+  if (trimmedSerial) {
+    const existing = await db
+      .select()
+      .from(panelsTable)
+      .where(
+        and(
+          eq(panelsTable.userId, userId),
+          ilike(panelsTable.serialNo, trimmedSerial)
+        )
+      );
+    if (existing.length > 0) {
+      res.status(400).json({ error: "This serial number already exists" });
+      return;
+    }
   }
 
   const [record] = await db
     .insert(panelsTable)
     .values({
       ...parsed.data,
+      serialNo: trimmedSerial || null,
       model: parsed.data.model || "Single Panel",
       userId,
     })
@@ -196,14 +201,15 @@ router.patch("/panels/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  if (parsed.data.serialNo) {
+  const trimmedSerial = parsed.data.serialNo?.trim() || "";
+  if (trimmedSerial) {
     const existing = await db
       .select()
       .from(panelsTable)
       .where(
         and(
           eq(panelsTable.userId, userId),
-          ilike(panelsTable.serialNo, parsed.data.serialNo.trim()),
+          ilike(panelsTable.serialNo, trimmedSerial),
           ne(panelsTable.id, params.data.id)
         )
       );
@@ -213,9 +219,14 @@ router.patch("/panels/:id", async (req, res): Promise<void> => {
     }
   }
 
+  const updateData = {
+    ...parsed.data,
+    ...(parsed.data.serialNo !== undefined ? { serialNo: trimmedSerial || null } : {}),
+  };
+
   const [record] = await db
     .update(panelsTable)
-    .set(parsed.data)
+    .set(updateData)
     .where(and(eq(panelsTable.id, params.data.id), eq(panelsTable.userId, userId)))
     .returning();
 

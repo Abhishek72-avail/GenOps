@@ -38,7 +38,7 @@ import { MdHome, MdAccountCircle, MdAdd, MdPeopleAlt, MdFileDownload } from "rea
 const formSchema = z.object({
   tDate: z.string().min(1, "Date is required"),
   orderNo: z.string().optional().nullable(),
-  serialNo: z.string().min(1, "Serial Number is required"),
+  serialNo: z.string().optional().nullable(),
   model: z.string().optional().nullable(),
   category: z.string().optional().nullable(),
   amps: z.string().optional().nullable(),
@@ -492,7 +492,7 @@ export default function PanelsDashboard() {
     form.reset({
       tDate: record.tDate,
       orderNo: record.orderNo ?? "",
-      serialNo: record.serialNo,
+      serialNo: record.serialNo ?? "",
       model: record.model,
       category: record.category,
       amps: record.amps ?? "",
@@ -593,11 +593,15 @@ export default function PanelsDashboard() {
   };
 
   const onSubmit = (values: FormValues) => {
-    // Client-side duplicate check
-    const isDuplicate = allPanels?.some((r) => {
-      if (editingRecord && r.id === editingRecord.id) return false;
-      return r.serialNo.toLowerCase().trim() === values.serialNo.toLowerCase().trim();
-    });
+    const trimmedSerial = values.serialNo?.trim() || "";
+
+    // Client-side duplicate check (only when serial number is provided)
+    const isDuplicate = trimmedSerial
+      ? allPanels?.some((r) => {
+          if (editingRecord && r.id === editingRecord.id) return false;
+          return (r.serialNo || "").toLowerCase().trim() === trimmedSerial.toLowerCase();
+        })
+      : false;
 
     if (isDuplicate) {
       toast({
@@ -618,6 +622,7 @@ export default function PanelsDashboard() {
 
     const payload = {
       ...values,
+      serialNo: trimmedSerial || (editingRecord ? null : undefined),
       orderNo: values.orderNo?.trim() || undefined,
       amps: values.amps?.trim() || undefined,
       notification: values.notification?.trim() || undefined,
@@ -687,7 +692,7 @@ export default function PanelsDashboard() {
       // Search filter
       if (search) {
         const q = search.toLowerCase().trim();
-        const serialMatch = r.serialNo.toLowerCase().includes(q);
+        const serialMatch = (r.serialNo || "").toLowerCase().includes(q);
         const orderMatch = (r.orderNo || "").toLowerCase().includes(q);
         const notifMatch = (r.notification || "").toLowerCase().includes(q);
         const dateMatch = r.tDate.toLowerCase().includes(q);
@@ -785,7 +790,7 @@ export default function PanelsDashboard() {
         return [
           formatDate(r.tDate),
           r.orderNo || "—",
-          r.serialNo,
+          r.serialNo || "—",
           r.model || "—",
           r.category || "Ready",
           r.amps || "—",
@@ -836,7 +841,7 @@ export default function PanelsDashboard() {
       return `
         <tr>
           <td>${formatDate(r.tDate)}</td>
-          <td><strong>${r.serialNo}</strong></td>
+          <td><strong>${r.serialNo || "—"}</strong></td>
           <td>${r.model}</td>
           <td><strong>${r.category || "Ready"}</strong></td>
           <td>${r.amps || "—"}</td>
@@ -901,7 +906,7 @@ export default function PanelsDashboard() {
             <img src="/genops-logo.png" alt="GenOps.Live" className="h-8 sm:h-9 w-auto object-contain rounded-[10%]" />
             
             {/* Interactive Dashboard / Page Switcher Pill */}
-            <div className="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+            <div className="flex items-center gap-1.5 bg-gray-100 p-0.5 rounded-lg border border-gray-200">
               <button
                 type="button"
                 onClick={() => setLocation("/dashboard")}
@@ -921,16 +926,6 @@ export default function PanelsDashboard() {
                 <Cpu className="w-3.5 h-3.5 text-purple-600" />
                 <span>Panels</span>
               </button>
-            </div>
-
-            {/* Desktop Panel Records Header */}
-            <div className="hidden md:flex flex-col ml-2 pl-3 border-l border-gray-200 justify-center">
-              <span className="text-sm sm:text-base font-bold text-gray-900 leading-tight">
-                Panel Records
-              </span>
-              <span className="text-xs text-gray-500 leading-tight">
-                Manage all single, double & triple panel records.
-              </span>
             </div>
           </div>
 
@@ -1363,7 +1358,7 @@ export default function PanelsDashboard() {
                           />
                           <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                             <span className="font-semibold text-sm text-[#111827] tracking-tight truncate">
-                              {record.serialNo}
+                              {record.serialNo || "—"}
                             </span>
                             {record.orderNo && (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase bg-gray-100 text-gray-800 border border-gray-200">
@@ -1658,7 +1653,7 @@ export default function PanelsDashboard() {
                     )}
 
                     {/* ACTIONS */}
-                    <th className="w-[150px] min-w-[150px] max-w-[150px] pl-2 pr-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] text-right sticky right-0 z-30 bg-gray-50 border-l border-gray-200">
+                    <th className="w-[170px] min-w-[170px] max-w-[170px] pl-3 pr-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#6B7280] text-right sticky right-0 z-30 bg-gray-50 border-l border-gray-200">
                       ACTIONS
                     </th>
                   </tr>
@@ -1723,7 +1718,7 @@ export default function PanelsDashboard() {
                           {/* SERIAL NO */}
                           <td className="px-2.5 py-2.5 whitespace-nowrap">
                             <span className="font-semibold text-xs" style={{ color: "#111827" }}>
-                              {record.serialNo}
+                              {record.serialNo || "—"}
                             </span>
                           </td>
 
@@ -1762,15 +1757,15 @@ export default function PanelsDashboard() {
                           )}
 
                           {/* ACTIONS */}
-                          <td className="pl-2 pr-2.5 py-2.5 text-xs text-right whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-purple-50/20 border-l border-gray-100">
-                            <div className="flex items-center justify-end gap-1">
+                          <td className="pl-3 pr-2.5 py-2.5 text-xs text-right whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-purple-50/20 border-l border-gray-100">
+                            <div className="flex items-center justify-end gap-1.5">
                               {/* Delivery Action Button */}
                               {viewMode === "main" && (
                                 <button
                                   type="button"
                                   onClick={() => openDeliveryModal(record)}
                                   disabled={!isDeliverable}
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg transition-all shadow-xs ${
+                                  className={`mr-auto inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg transition-all shadow-xs ${
                                     isDeliverable
                                       ? "text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 cursor-pointer"
                                       : "text-gray-400 bg-gray-100 border border-gray-200 cursor-not-allowed"
@@ -1791,7 +1786,7 @@ export default function PanelsDashboard() {
                                 <button
                                   type="button"
                                   onClick={() => openReturnModal(record)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg text-white bg-blue-600 hover:bg-blue-700 active:scale-95 transition-all shadow-xs cursor-pointer"
+                                  className="mr-auto inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg text-white bg-blue-600 hover:bg-blue-700 active:scale-95 transition-all shadow-xs cursor-pointer"
                                   title="Return panel"
                                 >
                                   <Truck className="w-3.5 h-3.5" />
@@ -1896,9 +1891,9 @@ export default function PanelsDashboard() {
                         name="serialNo"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-sm font-medium" style={{ color: "#374151" }}>Serial.No *</FormLabel>
+                            <FormLabel className="text-sm font-medium" style={{ color: "#374151" }}>Serial.No</FormLabel>
                             <FormControl>
-                              <Input placeholder="e.g. SP-0100" className="h-10 bg-gray-50 border-gray-200 uppercase font-mono" {...field} />
+                              <Input placeholder="e.g. SP-0100" className="h-10 bg-gray-50 border-gray-200 uppercase font-mono" {...field} value={field.value ?? ""} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -2139,7 +2134,7 @@ export default function PanelsDashboard() {
                     className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-[#ff6c00] border border-orange-200 tracking-wide"
                     style={{ fontFamily: "Google_Sans_Medium, 'Google Sans Medium', 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
                   >
-                    {deliveryModalRecord.serialNo}
+                    {deliveryModalRecord.serialNo || "—"}
                   </span>
                 </div>
                 <button
@@ -2162,7 +2157,7 @@ export default function PanelsDashboard() {
                       className="text-gray-900 font-bold text-[14.5px] tracking-wide"
                       style={{ fontFamily: "Google_Sans_Medium, 'Google Sans Medium', 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
                     >
-                      {deliveryModalRecord.serialNo}
+                      {deliveryModalRecord.serialNo || "—"}
                     </span>
                     {deliveryModalRecord.model && (
                       <span
@@ -2264,7 +2259,7 @@ export default function PanelsDashboard() {
                     className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-600 border border-blue-200 tracking-wide"
                     style={{ fontFamily: "Google_Sans_Medium, 'Google Sans Medium', 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
                   >
-                    {returnModalRecord.serialNo}
+                    {returnModalRecord.serialNo || "—"}
                   </span>
                 </div>
                 <button
@@ -2287,7 +2282,7 @@ export default function PanelsDashboard() {
                       className="text-gray-900 font-bold text-[14.5px] tracking-wide"
                       style={{ fontFamily: "Google_Sans_Medium, 'Google Sans Medium', 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
                     >
-                      {returnModalRecord.serialNo}
+                      {returnModalRecord.serialNo || "—"}
                     </span>
                     {returnModalRecord.model && (
                       <span

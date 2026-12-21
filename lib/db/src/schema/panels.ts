@@ -8,7 +8,7 @@ export const panelsTable = pgTable("panels", {
   userId: integer("user_id").references(() => usersTable.id, { onDelete: "cascade" }).notNull(),
   tDate: text("t_date").notNull(),
   orderNo: text("order_no"),
-  serialNo: text("serial_no").notNull(),
+  serialNo: text("serial_no"),
   model: text("model").notNull().default("Single Panel"),
   category: text("category").notNull().default("Ready"), // Ready, Under Readiness, Under Repair
   amps: text("amps"),

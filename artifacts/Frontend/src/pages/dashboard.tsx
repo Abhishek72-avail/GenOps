@@ -48,7 +48,7 @@ type FormValues = z.infer<typeof formSchema>;
 
 const STATUS_CONFIG: Record<string, { bg: string; text: string; dot: string }> = {
   "Ready": { bg: "#ffffff", text: "#2E9E44", dot: "#2E9E44" },
-  "Used Ready": { bg: "#ffffff", text: "#F0842A", dot: "#F0842A" },
+  "Used Ready": { bg: "#ffffff", text: "#CA8A04", dot: "#EAB308" },
   "Under Readiness": { bg: "#ffffff", text: "#2F6FE0", dot: "#2F6FE0" },
   "Under Repair": { bg: "#ffffff", text: "#E23B3B", dot: "#E23B3B" },
   "On-Site": { bg: "#ffffff", text: "#9333ea", dot: "#9333ea" },
@@ -92,6 +92,58 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function TruncatedTooltipCell({
+  value,
+  maxLength,
+  fallback = "-",
+  className = "text-xs",
+  color,
+  tooltipTitle,
+}: {
+  value?: string | null;
+  maxLength: number;
+  fallback?: string;
+  className?: string;
+  color?: string;
+  tooltipTitle?: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  if (!value || value.length <= maxLength) {
+    return (
+      <span className={className} style={color ? { color } : undefined}>
+        {value || fallback}
+      </span>
+    );
+  }
+
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        <span
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen((prev) => !prev);
+          }}
+          title={tooltipTitle}
+          className={`${className} cursor-pointer hover:text-orange-600 transition-colors underline decoration-dotted decoration-gray-300 underline-offset-2`}
+          style={color ? { color } : undefined}
+        >
+          {value.slice(0, maxLength)}...
+        </span>
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        align="start"
+        onPointerDownOutside={() => setOpen(false)}
+        className="bg-slate-900 border border-slate-800 text-slate-100 px-3 py-2 rounded-lg shadow-xl max-w-xs text-xs font-medium break-words"
+      >
+        {value}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function getRgba(color: string, opacity: number): string {
   if (color.startsWith("rgb(")) {
     return color.replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
@@ -127,9 +179,8 @@ function StatCard({
   return (
     <div
       onClick={onClick}
-      className={`relative flex items-center justify-between gap-2.5 sm:gap-3 rounded-xl border p-2.5 sm:p-3 overflow-hidden transition-all duration-200 ${
-        onClick ? "cursor-pointer hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98]" : ""
-      }`}
+      className={`relative flex items-center justify-between gap-2.5 sm:gap-3 rounded-xl border p-2.5 sm:p-3 overflow-hidden transition-all duration-200 ${onClick ? "cursor-pointer hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98]" : ""
+        }`}
       style={{
         background: `linear-gradient(145deg, #ffffff 40%, ${getRgba(accentColor, 0.05)} 75%, ${getRgba(accentColor, 0.15)} 100%)`,
         borderColor: isActive ? accentColor : "#e5e7eb",
@@ -1344,7 +1395,7 @@ export default function Dashboard() {
             <img src="/genops-logo.png" alt="GenOps.Live" className="h-8 sm:h-9 w-auto object-contain rounded-[10%]" />
 
             {/* Interactive Page Switcher Pill */}
-            <div className="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+            <div className="flex items-center gap-1.5 bg-gray-100 p-0.5 rounded-lg border border-gray-200">
               <button
                 type="button"
                 onClick={() => setLocation("/dashboard")}
@@ -1364,16 +1415,6 @@ export default function Dashboard() {
                 <Cpu className="w-3.5 h-3.5 text-purple-600" />
                 <span className="hidden sm:inline">Panels</span>
               </button>
-            </div>
-
-            {/* Desktop Generator Records Header */}
-            <div className="hidden md:flex flex-col ml-2 pl-3 border-l border-gray-200 justify-center">
-              <span className="text-sm sm:text-base font-bold text-gray-900 leading-tight">
-                Generator Records
-              </span>
-              <span className="text-xs text-gray-500 leading-tight">
-                All entries are synced to your Google Sheet automatically.
-              </span>
             </div>
           </div>
 
@@ -1446,11 +1487,10 @@ export default function Dashboard() {
               type="button"
               id="mobile-header-search-toggle"
               onClick={() => setIsMobileSearchOpen(prev => !prev)}
-              className={`md:hidden flex items-center justify-center w-8 h-8 rounded-full border transition-all cursor-pointer ${
-                isMobileSearchOpen || search
-                  ? "bg-orange-50 border-orange-200 text-orange-600 shadow-xs"
-                  : "bg-gray-50 border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-              }`}
+              className={`md:hidden flex items-center justify-center w-8 h-8 rounded-full border transition-all cursor-pointer ${isMobileSearchOpen || search
+                ? "bg-orange-50 border-orange-200 text-orange-600 shadow-xs"
+                : "bg-gray-50 border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                }`}
               title="Search records"
             >
               <Search className="w-4 h-4" />
@@ -1666,20 +1706,18 @@ export default function Dashboard() {
                                 setSelectedCPanel(isSelected ? null : panel.id);
                               }
                             }}
-                            className={`group relative rounded-lg border px-2 py-1 sm:px-2.5 sm:py-1.5 transition-all duration-150 cursor-pointer flex flex-col justify-between select-none text-left ${
-                              isSelected
-                                ? "bg-gradient-to-br from-purple-50 via-white to-purple-100/50 border-purple-500 shadow-xs ring-1.5 ring-purple-500/20"
-                                : "bg-white border-gray-200 hover:border-purple-300 hover:shadow-xs hover:bg-purple-50/15"
-                            }`}
+                            className={`group relative rounded-lg border px-2 py-1 sm:px-2.5 sm:py-1.5 transition-all duration-150 cursor-pointer flex flex-col justify-between select-none text-left ${isSelected
+                              ? "bg-gradient-to-br from-purple-50 via-white to-purple-100/50 border-purple-500 shadow-xs ring-1.5 ring-purple-500/20"
+                              : "bg-white border-gray-200 hover:border-purple-300 hover:shadow-xs hover:bg-purple-50/15"
+                              }`}
                           >
                             {/* Card Top Row: Model Name & Dedicated Action Buttons */}
                             <div className="flex items-center justify-between gap-1 pb-0.5">
                               {/* Model ID - bada/bigger & bolder */}
                               <div className="flex items-center gap-1 min-w-0 flex-1">
                                 <span
-                                  className={`text-xs sm:text-[13.5px] font-black truncate tracking-tight leading-none ${
-                                    isSelected ? "text-purple-700" : "text-gray-950"
-                                  }`}
+                                  className={`text-xs sm:text-[13.5px] font-black truncate tracking-tight leading-none ${isSelected ? "text-purple-700" : "text-gray-950"
+                                    }`}
                                   title={panel.id}
                                 >
                                   {panel.id}
@@ -1720,29 +1758,16 @@ export default function Dashboard() {
                               )}
                             </div>
 
-                            {/* Card Bottom Row: Prefixes Tag & Total Count */}
-                            <div className="flex items-baseline justify-between gap-1 pt-0.5 border-t border-gray-100">
-                              <div className="min-w-0 flex-1">
-                                <span className="text-[7.5px] font-semibold uppercase tracking-wider text-gray-400 block leading-tight">
-                                  Prefix
-                                </span>
+                            {/* Card Bottom Row: Total Units Count */}
+                            <div className="flex items-baseline justify-between gap-1 pt-0.5">
+                              <div className="flex items-baseline gap-1">
                                 <span
-                                  className="text-[9px] sm:text-[9.5px] font-medium text-gray-600 truncate block leading-tight"
-                                  title={panel.prefixes.join(", ")}
-                                >
-                                  {panel.prefixes.join(", ") || "—"}
-                                </span>
-                              </div>
-
-                              <div className="text-right shrink-0">
-                                <span
-                                  className={`text-sm sm:text-base font-extrabold tabular-nums leading-tight block ${
-                                    isSelected ? "text-purple-700" : "text-gray-950"
-                                  }`}
+                                  className={`text-sm sm:text-base font-extrabold tabular-nums leading-tight ${isSelected ? "text-purple-700" : "text-gray-950"
+                                    }`}
                                 >
                                   {panel.total}
                                 </span>
-                                <span className="text-[9px] sm:text-[10px] text-gray-400 font-medium block leading-tight">
+                                <span className="text-[9px] sm:text-[10px] text-gray-400 font-medium leading-tight">
                                   units
                                 </span>
                               </div>
@@ -1929,9 +1954,8 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setViewMode("main")}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
-                    viewMode === "main" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-900"
-                  }`}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${viewMode === "main" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-900"
+                    }`}
                   data-testid="button-view-main"
                 >
                   Main View
@@ -1939,9 +1963,8 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setViewMode("delivery")}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
-                    viewMode === "delivery" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-900"
-                  }`}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${viewMode === "delivery" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-900"
+                    }`}
                   data-testid="button-view-delivery"
                 >
                   Current Delivery
@@ -1949,9 +1972,8 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setViewMode("previous")}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
-                    viewMode === "previous" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-900"
-                  }`}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${viewMode === "previous" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-900"
+                    }`}
                   data-testid="button-view-previous"
                 >
                   Previous Delivery
@@ -1973,11 +1995,10 @@ export default function Dashboard() {
                       key={tab.id}
                       type="button"
                       onClick={() => setViewMode(tab.id)}
-                      className={`relative flex-1 min-w-0 py-1.5 px-2 text-xs rounded-full text-center truncate cursor-pointer select-none transition-colors duration-200 z-10 ${
-                        isActive
-                          ? "text-white font-bold"
-                          : "text-gray-500 hover:text-gray-900 font-semibold"
-                      }`}
+                      className={`relative flex-1 min-w-0 py-1.5 px-2 text-xs rounded-full text-center truncate cursor-pointer select-none transition-colors duration-200 z-10 ${isActive
+                        ? "text-white font-bold"
+                        : "text-gray-500 hover:text-gray-900 font-semibold"
+                        }`}
                       data-testid={tab.testId}
                     >
                       {isActive && (
@@ -2031,11 +2052,10 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setMobileView("table")}
-                className={`px-3 py-1 text-xs font-bold rounded-md flex items-center gap-1.5 transition-all ${
-                  mobileView === "table"
-                    ? "bg-white text-orange-600 shadow-xs"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
+                className={`px-3 py-1 text-xs font-bold rounded-md flex items-center gap-1.5 transition-all ${mobileView === "table"
+                  ? "bg-white text-orange-600 shadow-xs"
+                  : "text-gray-600 hover:text-gray-900"
+                  }`}
               >
                 <TableIcon className="w-3.5 h-3.5" />
                 <span>Table (Slide)</span>
@@ -2043,11 +2063,10 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setMobileView("cards")}
-                className={`px-3 py-1 text-xs font-bold rounded-md flex items-center gap-1.5 transition-all ${
-                  mobileView === "cards"
-                    ? "bg-white text-orange-600 shadow-xs"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
+                className={`px-3 py-1 text-xs font-bold rounded-md flex items-center gap-1.5 transition-all ${mobileView === "cards"
+                  ? "bg-white text-orange-600 shadow-xs"
+                  : "text-gray-600 hover:text-gray-900"
+                  }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
                 <span>Cards</span>
@@ -2064,200 +2083,200 @@ export default function Dashboard() {
               </div>
             ) : paginatedGenerators.length > 0 ? (
               <>
-              {paginatedGenerators.map((record) => {
-                const panel = getGeneratorPanel(record.generatorId, panels);
-                const isDeliverable = (record.status === "Ready" || record.status === "Used Ready") && !isReadOnly;
-                const statusCfg = STATUS_CONFIG[record.status] ?? STATUS_CONFIG["On-Site"];
+                {paginatedGenerators.map((record) => {
+                  const panel = getGeneratorPanel(record.generatorId, panels);
+                  const isDeliverable = (record.status === "Ready" || record.status === "Used Ready") && !isReadOnly;
+                  const statusCfg = STATUS_CONFIG[record.status] ?? STATUS_CONFIG["On-Site"];
 
-                return (
-                  <div
-                    key={record.id}
-                    className="bg-white rounded-2xl border border-gray-200/90 shadow-md hover:shadow-lg transition-all overflow-hidden flex flex-col"
-                    style={{ borderLeft: `5px solid ${statusCfg.dot || '#f97316'}` }}
-                  >
-                    {/* Card Header Row */}
-                    <div className="p-3.5 pb-3 border-b border-gray-100 bg-gradient-to-r from-gray-50/80 via-white to-gray-50/30 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={selectedRecordIds.has(record.id)}
-                          onChange={(e) => {
-                            const newIds = new Set(selectedRecordIds);
-                            if (e.target.checked) newIds.add(record.id);
-                            else newIds.delete(record.id);
-                            setSelectedRecordIds(newIds);
-                          }}
-                          className="rounded border-gray-300 text-orange-600 focus:ring-orange-500 h-4.5 w-4.5 cursor-pointer flex-shrink-0"
-                        />
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-black text-base text-gray-900 tracking-tight truncate">
-                            {record.generatorId}
-                          </span>
-                          {panel !== "Other" && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-purple-100 text-purple-800 border border-purple-200/60">
-                              {panel}
+                  return (
+                    <div
+                      key={record.id}
+                      className="bg-white rounded-2xl border border-gray-200/90 shadow-md hover:shadow-lg transition-all overflow-hidden flex flex-col"
+                      style={{ borderLeft: `5px solid ${statusCfg.dot || '#f97316'}` }}
+                    >
+                      {/* Card Header Row */}
+                      <div className="p-3.5 pb-3 border-b border-gray-100 bg-gradient-to-r from-gray-50/80 via-white to-gray-50/30 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={selectedRecordIds.has(record.id)}
+                            onChange={(e) => {
+                              const newIds = new Set(selectedRecordIds);
+                              if (e.target.checked) newIds.add(record.id);
+                              else newIds.delete(record.id);
+                              setSelectedRecordIds(newIds);
+                            }}
+                            className="rounded border-gray-300 text-orange-600 focus:ring-orange-500 h-4.5 w-4.5 cursor-pointer flex-shrink-0"
+                          />
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-black text-base text-gray-900 tracking-tight truncate">
+                              {record.generatorId}
                             </span>
-                          )}
+                            {panel !== "Other" && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-purple-100 text-purple-800 border border-purple-200/60">
+                                {panel}
+                              </span>
+                            )}
+                          </div>
                         </div>
+                        <StatusBadge status={record.status} />
                       </div>
-                      <StatusBadge status={record.status} />
-                    </div>
 
-                    {/* Body Details Grid (Material UI specs layout) */}
-                    <div className="p-3.5 space-y-3">
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-orange-100/80 text-orange-600 flex items-center justify-center font-bold flex-shrink-0">
-                            <Zap className="w-3.5 h-3.5" />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Rating / kVA</span>
-                            <span className="font-extrabold text-gray-900 text-xs truncate block">{record.rating || "—"}</span>
-                          </div>
-                        </div>
-
-                        <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-blue-100/80 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
-                            <Clock className="w-3.5 h-3.5" />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Running Hours</span>
-                            <span className="font-extrabold text-gray-900 text-xs truncate block">{record.hours != null ? `${record.hours} hrs` : "—"}</span>
-                          </div>
-                        </div>
-
-                        <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-emerald-100/80 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
-                            <Calendar className="w-3.5 h-3.5" />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Record Date</span>
-                            <span className="font-extrabold text-gray-900 text-xs truncate block">{formatDate(record.tDate)}</span>
-                          </div>
-                        </div>
-
-                        {(viewMode === "delivery" || viewMode === "previous") && (
+                      {/* Body Details Grid (Material UI specs layout) */}
+                      <div className="p-3.5 space-y-3">
+                        <div className="grid grid-cols-2 gap-2 text-xs">
                           <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-lg bg-amber-100/80 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
-                              <Truck className="w-3.5 h-3.5" />
+                            <div className="w-7 h-7 rounded-lg bg-orange-100/80 text-orange-600 flex items-center justify-center font-bold flex-shrink-0">
+                              <Zap className="w-3.5 h-3.5" />
                             </div>
                             <div className="min-w-0">
-                              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Delivered To</span>
-                              <span className="font-extrabold text-gray-900 text-xs truncate block">{record.deliveryTo || "—"}</span>
+                              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Rating / kVA</span>
+                              <span className="font-extrabold text-gray-900 text-xs truncate block">{record.rating || "—"}</span>
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-lg bg-blue-100/80 text-blue-600 flex items-center justify-center font-bold flex-shrink-0">
+                              <Clock className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Running Hours</span>
+                              <span className="font-extrabold text-gray-900 text-xs truncate block">{record.hours != null ? `${record.hours} hrs` : "—"}</span>
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-lg bg-emerald-100/80 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
+                              <Calendar className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Record Date</span>
+                              <span className="font-extrabold text-gray-900 text-xs truncate block">{formatDate(record.tDate)}</span>
+                            </div>
+                          </div>
+
+                          {(viewMode === "delivery" || viewMode === "previous") && (
+                            <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center gap-2.5">
+                              <div className="w-7 h-7 rounded-lg bg-amber-100/80 text-amber-600 flex items-center justify-center font-bold flex-shrink-0">
+                                <Truck className="w-3.5 h-3.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Delivered To</span>
+                                <span className="font-extrabold text-gray-900 text-xs truncate block">{record.deliveryTo || "—"}</span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Material Remarks / Notes Cell */}
+                        {record.remarks && (
+                          <div className="p-2.5 rounded-xl bg-amber-50/40 border border-amber-100 text-xs">
+                            <span className="text-[10px] font-extrabold text-amber-700 uppercase tracking-wider block mb-1">
+                              Material Details & Remarks
+                            </span>
+                            <div className="text-gray-800 leading-relaxed font-medium">
+                              <MobileRemarksView remarks={record.remarks} />
                             </div>
                           </div>
                         )}
                       </div>
 
-                      {/* Material Remarks / Notes Cell */}
-                      {record.remarks && (
-                        <div className="p-2.5 rounded-xl bg-amber-50/40 border border-amber-100 text-xs">
-                          <span className="text-[10px] font-extrabold text-amber-700 uppercase tracking-wider block mb-1">
-                            Material Details & Remarks
-                          </span>
-                          <div className="text-gray-800 leading-relaxed font-medium">
-                            <MobileRemarksView remarks={record.remarks} />
-                          </div>
+                      {/* Action Footer Buttons Bar */}
+                      <div className="p-3 bg-gray-50/90 border-t border-gray-100 flex items-center justify-between gap-2">
+                        <div className="text-[11px] font-bold text-gray-400">
+                          Record #{record.id}
                         </div>
-                      )}
-                    </div>
 
-                    {/* Action Footer Buttons Bar */}
-                    <div className="p-3 bg-gray-50/90 border-t border-gray-100 flex items-center justify-between gap-2">
-                      <div className="text-[11px] font-bold text-gray-400">
-                        Record #{record.id}
-                      </div>
+                        <div className="flex items-center gap-2">
+                          {viewMode !== "previous" && (
+                            viewMode === "delivery" ? (
+                              <button
+                                onClick={() => openReturnModal(record)}
+                                disabled={isReadOnly}
+                                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-red-50 text-red-600 border border-red-200 flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-40"
+                              >
+                                <Truck className="w-3.5 h-3.5" /> Return
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => openDeliveryModal(record)}
+                                disabled={!isDeliverable}
+                                className="px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-40"
+                                style={{
+                                  background: isDeliverable ? statusCfg.bg : "#f3f4f6",
+                                  color: isDeliverable ? statusCfg.text : "#9ca3af",
+                                  border: `1px solid ${isDeliverable ? statusCfg.dot : "#e5e7eb"}`,
+                                }}
+                              >
+                                <Truck className="w-3.5 h-3.5" /> Deliver
+                              </button>
+                            )
+                          )}
 
-                      <div className="flex items-center gap-2">
-                        {viewMode !== "previous" && (
-                          viewMode === "delivery" ? (
-                            <button
-                              onClick={() => openReturnModal(record)}
-                              disabled={isReadOnly}
-                              className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-red-50 text-red-600 border border-red-200 flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-40"
-                            >
-                              <Truck className="w-3.5 h-3.5" /> Return
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => openDeliveryModal(record)}
-                              disabled={!isDeliverable}
-                              className="px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-40"
-                              style={{
-                                background: isDeliverable ? statusCfg.bg : "#f3f4f6",
-                                color: isDeliverable ? statusCfg.text : "#9ca3af",
-                                border: `1px solid ${isDeliverable ? statusCfg.dot : "#e5e7eb"}`,
-                              }}
-                            >
-                              <Truck className="w-3.5 h-3.5" /> Deliver
-                            </button>
-                          )
-                        )}
-
-                        <button
-                          onClick={() => openEdit(record)}
-                          disabled={isReadOnly}
-                          className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/80 shadow-sm active:scale-95 disabled:opacity-40"
-                          title="Edit Genset Details"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(record.id)}
-                          disabled={isReadOnly}
-                          className="p-2 rounded-xl bg-red-50 text-red-600 border border-red-200/80 shadow-sm active:scale-95 disabled:opacity-40"
-                          title="Delete Genset"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          <button
+                            onClick={() => openEdit(record)}
+                            disabled={isReadOnly}
+                            className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/80 shadow-sm active:scale-95 disabled:opacity-40"
+                            title="Edit Genset Details"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(record.id)}
+                            disabled={isReadOnly}
+                            className="p-2 rounded-xl bg-red-50 text-red-600 border border-red-200/80 shadow-sm active:scale-95 disabled:opacity-40"
+                            title="Delete Genset"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
 
-              {/* Mobile Pagination Footer */}
-              <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-gray-200 px-3 py-2.5 shadow-sm">
-                <span className="text-[11px] text-gray-500">
-                  {totalRecords === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalRecords)} of {totalRecords}
-                </span>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={pageSize}
-                    onChange={(e) => {
-                      setPageSize(Number(e.target.value));
-                      setPage(1);
-                    }}
-                    className="h-7 px-1.5 bg-gray-50 border border-gray-200 rounded text-[11px] font-medium text-gray-700 focus:outline-none focus:ring-1 focus:ring-orange-500 cursor-pointer"
-                  >
-                    <option value={15}>15</option>
-                    <option value={25}>25</option>
-                    <option value={50}>50</option>
-                    <option value={100}>100</option>
-                    <option value={200}>200</option>
-                    <option value={300}>300</option>
-                  </select>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[11px] text-gray-500">
-                      {page}/{totalPages}
-                    </span>
-                    <button
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page <= 1}
-                      className="p-1 rounded border border-gray-200 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                {/* Mobile Pagination Footer */}
+                <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-gray-200 px-3 py-2.5 shadow-sm">
+                  <span className="text-[11px] text-gray-500">
+                    {totalRecords === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalRecords)} of {totalRecords}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={pageSize}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className="h-7 px-1.5 bg-gray-50 border border-gray-200 rounded text-[11px] font-medium text-gray-700 focus:outline-none focus:ring-1 focus:ring-orange-500 cursor-pointer"
                     >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      disabled={page >= totalPages}
-                      className="p-1 rounded border border-gray-200 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
+                      <option value={15}>15</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                      <option value={200}>200</option>
+                      <option value={300}>300</option>
+                    </select>
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] text-gray-500">
+                        {page}/{totalPages}
+                      </span>
+                      <button
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        disabled={page <= 1}
+                        className="p-1 rounded border border-gray-200 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={page >= totalPages}
+                        className="p-1 rounded border border-gray-200 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
               </>
             ) : (
               <div className="px-4 py-12 text-center text-sm text-gray-500 bg-white rounded-2xl border border-gray-100">
@@ -2275,7 +2294,7 @@ export default function Dashboard() {
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10 bg-[#f9fafb] shadow-[0_1px_0_0_rgba(229,231,235,1)]">
                   <tr style={{ background: "#f9fafb", borderBottom: "1px solid #e5e7eb" }}>
-                    <th className="pl-5 pr-3 py-2 text-left w-12">
+                    <th className="pl-4 pr-2.5 py-2 text-left w-10">
                       <input
                         type="checkbox"
                         checked={generators.length > 0 && generators.every((r) => selectedRecordIds.has(r.id))}
@@ -2293,49 +2312,48 @@ export default function Dashboard() {
                     </th>
                     {(viewMode === "delivery"
                       ? [
-                          { label: "Date", align: "text-left px-5", sort: "tDate" },
-                          { label: "GENSET ID", align: "text-left px-5", sort: "generatorId" },
-                          { label: "Model", align: "text-left px-5", sort: "panel" },
-                          { label: "Status", align: "text-left px-5", sort: "status" },
-                          { label: "Rating", align: "text-left px-5", sort: "rating" },
-                          { label: "Hours", align: "text-left px-5", sort: "hours" },
-                          { label: "Remarks", align: "text-left px-5" },
-                          { label: "Delivered To", align: "text-left px-5" },
-                          { label: "R", align: "text-center px-3 w-14" },
-                          { label: "", align: "text-right pr-5 pl-2 w-24" },
-                        ]
+                        { label: "Date", align: "text-left px-3.5 whitespace-nowrap", sort: "tDate" },
+                        { label: "GENSET ID", align: "text-left px-3.5 whitespace-nowrap", sort: "generatorId" },
+                        { label: "Model", align: "text-left px-3.5 whitespace-nowrap", sort: "panel" },
+                        { label: "Status", align: "text-left px-3.5 whitespace-nowrap", sort: "status" },
+                        { label: "Rating", align: "text-left px-3.5 whitespace-nowrap", sort: "rating" },
+                        { label: "Hours", align: "text-left px-3.5 whitespace-nowrap", sort: "hours" },
+                        { label: "Remarks", align: "text-left px-3.5" },
+                        { label: "Delivered To", align: "text-left px-3.5 whitespace-nowrap" },
+                        { label: "R", align: "text-center px-3 w-14" },
+                        { label: "", align: "text-right pr-4 pl-2 w-20" },
+                      ]
                       : viewMode === "previous"
                         ? [
-                            { label: "Date", align: "text-left px-5", sort: "tDate" },
-                            { label: "GENSET ID", align: "text-left px-5", sort: "generatorId" },
-                            { label: "Model", align: "text-left px-5", sort: "panel" },
-                            { label: "Status", align: "text-left px-5", sort: "status" },
-                            { label: "Rating", align: "text-left px-5", sort: "rating" },
-                            { label: "Hours", align: "text-left px-5", sort: "hours" },
-                            { label: "Remarks", align: "text-left px-5" },
-                            { label: "Prev Delivered To", align: "text-left px-5" },
-                            { label: "", align: "text-right pr-5 pl-2 w-24" },
-                          ]
+                          { label: "Date", align: "text-left px-3.5 whitespace-nowrap", sort: "tDate" },
+                          { label: "GENSET ID", align: "text-left px-3.5 whitespace-nowrap", sort: "generatorId" },
+                          { label: "Model", align: "text-left px-3.5 whitespace-nowrap", sort: "panel" },
+                          { label: "Status", align: "text-left px-3.5 whitespace-nowrap", sort: "status" },
+                          { label: "Rating", align: "text-left px-3.5 whitespace-nowrap", sort: "rating" },
+                          { label: "Hours", align: "text-left px-3.5 whitespace-nowrap", sort: "hours" },
+                          { label: "Remarks", align: "text-left px-3.5" },
+                          { label: "Prev Delivered To", align: "text-left px-3.5 whitespace-nowrap" },
+                          { label: "", align: "text-right pr-4 pl-2 w-20" },
+                        ]
                         : [
-                            { label: "Date", align: "text-left px-5", sort: "tDate" },
-                            { label: "GENSET ID", align: "text-left px-5", sort: "generatorId" },
-                            { label: "Model", align: "text-left px-5", sort: "panel" },
-                            { label: "Status", align: "text-left px-5", sort: "status" },
-                            { label: "Rating", align: "text-left px-5", sort: "rating" },
-                            { label: "Hours", align: "text-left px-5", sort: "hours" },
-                            { label: "Remarks", align: "text-left px-5" },
-                            { label: "D", align: "text-center px-3 w-14" },
-                            { label: "", align: "text-right pr-5 pl-2 w-24" },
-                          ]
+                          { label: "Date", align: "text-left px-3.5 whitespace-nowrap", sort: "tDate" },
+                          { label: "GENSET ID", align: "text-left px-3.5 whitespace-nowrap", sort: "generatorId" },
+                          { label: "Model", align: "text-left px-3.5 whitespace-nowrap", sort: "panel" },
+                          { label: "Status", align: "text-left px-3.5 whitespace-nowrap", sort: "status" },
+                          { label: "Rating", align: "text-left px-3.5 whitespace-nowrap", sort: "rating" },
+                          { label: "Hours", align: "text-left px-3.5 whitespace-nowrap", sort: "hours" },
+                          { label: "Remarks", align: "text-left px-3.5" },
+                          { label: "D", align: "text-center px-3 w-14" },
+                          { label: "", align: "text-right pr-4 pl-2 w-20" },
+                        ]
                     ).map((col, cIdx) => (
                       <th
                         key={col.label || `act-${cIdx}`}
                         onClick={() => {
                           if (col.sort) handleSort(col.sort as any);
                         }}
-                        className={`py-2 text-xs font-semibold uppercase tracking-wide ${col.align} ${
-                          col.sort ? "cursor-pointer select-none hover:text-gray-900" : ""
-                        }`}
+                        className={`py-2 text-xs font-semibold uppercase tracking-wide ${col.align} ${col.sort ? "cursor-pointer select-none hover:text-gray-900" : ""
+                          }`}
                         style={{ color: "#6b7280" }}
                       >
                         {col.label}
@@ -2346,7 +2364,7 @@ export default function Dashboard() {
                 <tbody>
                   {isLoadingGenerators ? (
                     <tr>
-                      <td colSpan={viewMode === "delivery" ? 11 : 10} className="px-5 py-10 text-center text-sm" style={{ color: "#9ca3af" }}>
+                      <td colSpan={viewMode === "delivery" ? 11 : 10} className="px-4 py-10 text-center text-sm" style={{ color: "#9ca3af" }}>
                         Loading records...
                       </td>
                     </tr>
@@ -2360,7 +2378,7 @@ export default function Dashboard() {
                           className="hover:bg-orange-50/40 transition-colors"
                           data-testid={`row-generator-${record.id}`}
                         >
-                          <td className="pl-5 pr-3 py-2 w-12">
+                          <td className="pl-4 pr-2.5 py-2 w-10">
                             <input
                               type="checkbox"
                               checked={selectedRecordIds.has(record.id)}
@@ -2376,15 +2394,19 @@ export default function Dashboard() {
                               className="rounded border-gray-300 text-orange-600 focus:ring-orange-500 h-4 w-4 cursor-pointer"
                             />
                           </td>
-                          <td className="px-5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
+                          <td className="px-3.5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
                             {formatDate(record.tDate)}
                           </td>
-                          <td className="px-5 py-2 whitespace-nowrap">
-                            <span className="font-semibold text-xs" style={{ color: "#111827" }}>
-                              {record.generatorId}
-                            </span>
+                          <td className="px-3.5 py-2 whitespace-nowrap">
+                            <TruncatedTooltipCell
+                              value={record.generatorId}
+                              maxLength={8}
+                              className="font-semibold text-xs"
+                              color="#111827"
+                              tooltipTitle="Click to view full Genset ID"
+                            />
                           </td>
-                          <td className="px-5 py-2 whitespace-nowrap">
+                          <td className="px-3.5 py-2 whitespace-nowrap">
                             {panel !== "Other" ? (
                               <span
                                 className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold"
@@ -2396,20 +2418,25 @@ export default function Dashboard() {
                               <span className="text-xs" style={{ color: "#d1d5db" }}>—</span>
                             )}
                           </td>
-                          <td className="px-5 py-2 whitespace-nowrap">
+                          <td className="px-3.5 py-2 whitespace-nowrap">
                             <StatusBadge status={record.status} />
                           </td>
-                          <td className="px-5 py-2 whitespace-nowrap text-xs" style={{ color: "#6b7280" }}>
-                            {record.rating || "-"}
+                          <td className="px-3.5 py-2 whitespace-nowrap text-xs">
+                            <TruncatedTooltipCell
+                              value={record.rating}
+                              maxLength={11}
+                              color="#6b7280"
+                              tooltipTitle="Click to view full Rating"
+                            />
                           </td>
-                          <td className="px-5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
+                          <td className="px-3.5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
                             {record.hours != null ? `${record.hours}h` : "-"}
                           </td>
-                          <td className="px-5 py-2 max-w-xs md:max-w-md truncate text-xs" style={{ color: "#6b7280" }}>
+                          <td className="px-3.5 py-2 max-w-xs md:max-w-md truncate text-xs" style={{ color: "#6b7280" }}>
                             <RemarksCell record={record} panel={panel} />
                           </td>
                           {(viewMode === "delivery" || viewMode === "previous") && (
-                            <td className="px-5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
+                            <td className="px-3.5 py-2 font-medium whitespace-nowrap text-xs" style={{ color: "#374151" }}>
                               {record.deliveryTo || "-"}
                             </td>
                           )}
@@ -2460,7 +2487,7 @@ export default function Dashboard() {
                             </td>
                           )}
                           {/* Actions button (Edit / Delete) - right aligned */}
-                          <td className="pl-2 pr-5 py-2 whitespace-nowrap w-24 text-right">
+                          <td className="pl-2 pr-4 py-2 whitespace-nowrap w-20 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => openEdit(record)}
@@ -3658,17 +3685,15 @@ export default function Dashboard() {
               />
             )}
             <MdHome
-              className={`w-5 h-5 transition-all duration-200 ${
-                activeBottomNav === "home"
-                  ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
-                  : "text-gray-500 group-hover:text-gray-800"
-              }`}
+              className={`w-5 h-5 transition-all duration-200 ${activeBottomNav === "home"
+                ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
+                : "text-gray-500 group-hover:text-gray-800"
+                }`}
             />
           </div>
           <span
-            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${
-              activeBottomNav === "home" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
-            }`}
+            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${activeBottomNav === "home" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
+              }`}
           >
             Home
           </span>
@@ -3696,17 +3721,15 @@ export default function Dashboard() {
               />
             )}
             <MdPeopleAlt
-              className={`w-5 h-5 transition-all duration-200 ${
-                activeBottomNav === "network"
-                  ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
-                  : "text-gray-500 group-hover:text-gray-800"
-              }`}
+              className={`w-5 h-5 transition-all duration-200 ${activeBottomNav === "network"
+                ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
+                : "text-gray-500 group-hover:text-gray-800"
+                }`}
             />
           </div>
           <span
-            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${
-              activeBottomNav === "network" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
-            }`}
+            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${activeBottomNav === "network" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
+              }`}
           >
             Network
           </span>
@@ -3770,11 +3793,10 @@ export default function Dashboard() {
             )}
             <div className="relative">
               <MdFileDownload
-                className={`w-5 h-5 transition-all duration-200 ${
-                  activeBottomNav === "download"
-                    ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
-                    : "text-gray-500 group-hover:text-gray-800"
-                }`}
+                className={`w-5 h-5 transition-all duration-200 ${activeBottomNav === "download"
+                  ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
+                  : "text-gray-500 group-hover:text-gray-800"
+                  }`}
               />
               {isRefreshing && (
                 <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-orange-500 animate-ping" />
@@ -3782,9 +3804,8 @@ export default function Dashboard() {
             </div>
           </div>
           <span
-            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${
-              activeBottomNav === "download" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
-            }`}
+            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${activeBottomNav === "download" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
+              }`}
           >
             Download
           </span>
@@ -3812,17 +3833,15 @@ export default function Dashboard() {
               />
             )}
             <MdAccountCircle
-              className={`w-5 h-5 transition-all duration-200 ${
-                activeBottomNav === "profile"
-                  ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
-                  : "text-gray-500 group-hover:text-gray-800"
-              }`}
+              className={`w-5 h-5 transition-all duration-200 ${activeBottomNav === "profile"
+                ? "text-[#ff6c00] scale-105 drop-shadow-[0_2px_6px_rgba(255,108,0,0.25)]"
+                : "text-gray-500 group-hover:text-gray-800"
+                }`}
             />
           </div>
           <span
-            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${
-              activeBottomNav === "profile" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
-            }`}
+            className={`text-[10px] tracking-tight transition-colors duration-200 mt-0.5 ${activeBottomNav === "profile" ? "text-[#ff6c00] font-bold" : "text-gray-500 font-medium group-hover:text-gray-700"
+              }`}
           >
             Profile
           </span>

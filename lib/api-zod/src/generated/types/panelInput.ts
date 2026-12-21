@@ -9,7 +9,8 @@
 export interface PanelInput {
   tDate: string;
   orderNo?: string;
-  serialNo: string;
+  /** @nullable */
+  serialNo?: string | null;
   model?: string;
   category?: string;
   amps?: string;

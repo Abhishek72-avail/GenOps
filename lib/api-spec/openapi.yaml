@@ -840,7 +840,7 @@ components:
         orderNo:
           type: ["string", "null"]
         serialNo:
-          type: string
+          type: ["string", "null"]
         model:
           type: string
         category:
@@ -864,7 +864,6 @@ components:
       required:
         - id
         - tDate
-        - serialNo
         - model
         - category
         - createdAt
@@ -878,7 +877,7 @@ components:
         orderNo:
           type: string
         serialNo:
-          type: string
+          type: ["string", "null"]
         model:
           type: string
         category:
@@ -893,7 +892,6 @@ components:
           type: string
       required:
         - tDate
-        - serialNo
 
     PanelUpdate:
       type: object
@@ -903,7 +901,7 @@ components:
         orderNo:
           type: string
         serialNo:
-          type: string
+          type: ["string", "null"]
         model:
           type: string
         category:
