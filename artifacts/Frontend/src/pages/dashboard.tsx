@@ -1716,7 +1716,7 @@ export default function Dashboard() {
                               {/* Model ID - bada/bigger & bolder */}
                               <div className="flex items-center gap-1 min-w-0 flex-1">
                                 <span
-                                  className={`text-xs sm:text-[13.5px] font-black truncate tracking-tight leading-none ${isSelected ? "text-purple-700" : "text-gray-950"
+                                  className={`text-sm sm:text-base font-black truncate tracking-tight leading-none ${isSelected ? "text-purple-700" : "text-gray-950"
                                     }`}
                                   title={panel.id}
                                 >
@@ -1762,7 +1762,7 @@ export default function Dashboard() {
                             <div className="flex items-baseline justify-between gap-1 pt-0.5">
                               <div className="flex items-baseline gap-1">
                                 <span
-                                  className={`text-sm sm:text-base font-extrabold tabular-nums leading-tight ${isSelected ? "text-purple-700" : "text-gray-950"
+                                  className={`text-xs sm:text-sm font-normal tabular-nums leading-tight ${isSelected ? "text-purple-600" : "text-gray-600"
                                     }`}
                                 >
                                   {panel.total}
