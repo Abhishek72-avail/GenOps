@@ -1528,7 +1528,7 @@ export default function PanelsDashboard() {
 
           {/* Desktop Table View */}
           <div className={`${mobileView === "table" ? "block" : "hidden md:block"} border-t border-gray-200`}>
-            <div className="overflow-x-auto overflow-y-auto max-h-[65vh] scrollbar-thin scrollbar-thumb-gray-300 touch-pan-x">
+            <div className="overflow-x-auto overflow-y-auto max-h-[65vh] scrollbar-thin scrollbar-thumb-gray-300">
               <table className="min-w-[1100px] w-full text-sm border-collapse table-fixed">
                 <thead className="sticky top-0 z-20 bg-gray-50/95 backdrop-blur-xs shadow-[0_1px_0_0_rgba(229,231,235,1)]">
                   <tr className="border-b border-gray-200 text-left">
@@ -1823,6 +1823,20 @@ export default function PanelsDashboard() {
                 </tbody>
               </table>
             </div>
+
+            {sortedPanels.length > 0 && (
+              <div className="px-4 py-2 border-t border-gray-100 text-xs flex items-center justify-between" style={{ color: "#9ca3af" }}>
+                <span>
+                  Showing {sortedPanels.length} record{sortedPanels.length !== 1 ? "s" : ""}
+                  {modelFilter !== "all" && ` in ${modelFilter}`}
+                </span>
+                {selectedRecordIds.size > 0 && (
+                  <span className="font-semibold text-purple-600">
+                    • {selectedRecordIds.size} selected
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -2134,7 +2148,7 @@ export default function PanelsDashboard() {
                     className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-[#ff6c00] border border-orange-200 tracking-wide"
                     style={{ fontFamily: "Google_Sans_Medium, 'Google Sans Medium', 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
                   >
-                    {deliveryModalRecord.serialNo || "—"}
+                    {deliveryModalRecord.orderNo || "—"}
                   </span>
                 </div>
                 <button
@@ -2150,14 +2164,14 @@ export default function PanelsDashboard() {
                     className="text-sm font-medium text-gray-700 block mb-1"
                     style={{ fontFamily: "Google_Sans, 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
                   >
-                    Panel Serial No.
+                    Order No.
                   </label>
                   <div className="h-10 px-3 flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 text-gray-800 text-sm">
                     <span
                       className="text-gray-900 font-bold text-[14.5px] tracking-wide"
                       style={{ fontFamily: "Google_Sans_Medium, 'Google Sans Medium', 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', Roboto, 'Inter', sans-serif" }}
                     >
-                      {deliveryModalRecord.serialNo || "—"}
+                      {deliveryModalRecord.orderNo || "—"}
                     </span>
                     {deliveryModalRecord.model && (
                       <span
